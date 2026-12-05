@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
+import '../models/daily_progress.dart';
 import '../models/habit.dart';
 
 class DatabaseHelper {
@@ -9,6 +10,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
   static const _databaseName = 'sehatku_harian.db';
   static const _tableName = 'habits';
+  static const _dailyProgressTable = 'daily_progress';
   Database? _database;
 
   Future<Database> get database async {
@@ -17,7 +19,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -29,6 +31,12 @@ class DatabaseHelper {
             progress_date TEXT NOT NULL
           )
         ''');
+        await _createDailyProgressTable(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createDailyProgressTable(db);
+        }
       },
     );
     return _database!;
@@ -86,6 +94,44 @@ class DatabaseHelper {
         whereArgs: [id],
       );
     });
+  }
+
+  Future<List<DailyProgress>> getDailyProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      _dailyProgressTable,
+      where: 'user_id = ? AND date >= ? AND date <= ?',
+      whereArgs: [userId, startDate, endDate],
+      orderBy: 'date DESC',
+    );
+    return rows.map(DailyProgress.fromMap).toList();
+  }
+
+  Future<void> saveDailyProgress(String userId, DailyProgress progress) async {
+    final db = await database;
+    await db.insert(_dailyProgressTable, {
+      'user_id': userId,
+      ...progress.toMap(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> _createDailyProgressTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_dailyProgressTable (
+        user_id TEXT NOT NULL,
+        date TEXT NOT NULL,
+        water_ml INTEGER NOT NULL DEFAULT 0,
+        exercise_minutes INTEGER NOT NULL DEFAULT 0,
+        sleep_minutes INTEGER NOT NULL DEFAULT 0,
+        sleep_start TEXT,
+        sleep_end TEXT,
+        PRIMARY KEY (user_id, date)
+      )
+    ''');
   }
 
   Future<void> close() async {
