@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/onboarding_service.dart';
 import '../utils/app_colors.dart';
+import '../widgets/app_brand_header.dart';
 
 class HalamanOnboarding extends StatefulWidget {
   const HalamanOnboarding({super.key, this.onSelesai});
@@ -92,16 +93,18 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _sedangMenyimpan ? null : _selesaikanOnboarding,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
+              padding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
+              child: Row(
+                children: [
+                  const Expanded(child: AppBrandHeader(compact: true)),
+                  TextButton(
+                    onPressed: _sedangMenyimpan ? null : _selesaikanOnboarding,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textSecondary,
+                    ),
+                    child: const Text('Lewati'),
                   ),
-                  child: const Text('Lewati'),
-                ),
+                ],
               ),
             ),
             Expanded(

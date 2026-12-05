@@ -9,6 +9,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const TestApp(child: HalamanLogin()));
 
+    await tester.ensureVisible(find.text('Masuk'));
     await tester.tap(find.text('Masuk'));
     await tester.pump();
 

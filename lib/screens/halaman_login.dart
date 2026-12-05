@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
+import '../utils/app_colors.dart';
 
 class HalamanLogin extends StatefulWidget {
   const HalamanLogin({super.key});
@@ -17,6 +18,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
   final _passwordController = TextEditingController();
 
   bool _sedangProses = false;
+  bool _kataSandiTerlihat = false;
   String? _pesanError;
 
   Future<void> _masuk() async {
@@ -33,7 +35,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
         _passwordController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+      Navigator.of(context).pushNamedAndRemoveUntil('/app', (_) => false);
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -60,68 +62,270 @@ class _HalamanLoginState extends State<HalamanLogin> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Masuk - SehatKu Harian')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_pesanError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    _pesanError!,
-                    style: const TextStyle(color: Colors.red),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: Column(
+                children: [
+                  const _AuthBrandHeader(
+                    title: 'Selamat datang kembali',
+                    subtitle: 'Masuk untuk melanjutkan perjalanan sehatmu.',
                   ),
-                ),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Email tidak boleh kosong'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Kata Sandi',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Kata sandi tidak boleh kosong'
-                    : null,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _sedangProses ? null : _masuk,
-                child: _sedangProses
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                  const SizedBox(height: 28),
+                  Card(
+                    elevation: 0,
+                    color: AppColors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Masuk ke akun',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Kelola kebiasaan sehatmu dengan lebih mudah.',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            if (_pesanError != null) ...[
+                              _AuthErrorMessage(message: _pesanError!),
+                              const SizedBox(height: 16),
+                            ],
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              decoration: _inputDecoration(
+                                label: 'Email',
+                                icon: Icons.email_outlined,
+                              ),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                  ? 'Email tidak boleh kosong'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: !_kataSandiTerlihat,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) {
+                                if (!_sedangProses) _masuk();
+                              },
+                              decoration: _inputDecoration(
+                                label: 'Kata Sandi',
+                                icon: Icons.lock_outline,
+                                suffixIcon: IconButton(
+                                  tooltip: _kataSandiTerlihat
+                                      ? 'Sembunyikan kata sandi'
+                                      : 'Tampilkan kata sandi',
+                                  onPressed: () => setState(
+                                    () => _kataSandiTerlihat =
+                                        !_kataSandiTerlihat,
+                                  ),
+                                  icon: Icon(
+                                    _kataSandiTerlihat
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                ),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.isEmpty
+                                  ? 'Kata sandi tidak boleh kosong'
+                                  : null,
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: _sedangProses ? null : _masuk,
+                                style: _primaryButtonStyle(),
+                                child: _sedangProses
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.surface,
+                                        ),
+                                      )
+                                    : const Text('Masuk'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _sedangProses
+                                  ? null
+                                  : () => Navigator.pushNamed(
+                                      context,
+                                      '/register',
+                                    ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primaryMint,
+                              ),
+                              child: const Text(
+                                'Belum punya akun? Daftar di sini',
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: _sedangProses
+                                  ? null
+                                  : () => Navigator.pushNamed(
+                                      context,
+                                      '/onboarding',
+                                    ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                              ),
+                              icon: const Icon(
+                                Icons.slideshow_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Lihat kembali onboarding'),
+                            ),
+                          ],
                         ),
-                      )
-                    : const Text('Masuk'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: _sedangProses
-                    ? null
-                    : () => Navigator.pushNamed(context, '/register'),
-                child: const Text('Belum punya akun? Daftar di sini'),
-              ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String label,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(
+        color: AppColors.textSecondary.withValues(alpha: 0.2),
+      ),
+    );
+
+    return InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: AppColors.background,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: AppColors.primaryMint, width: 1.8),
+      ),
+      errorBorder: border.copyWith(
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: border.copyWith(
+        borderSide: const BorderSide(color: AppColors.error, width: 1.8),
+      ),
+    );
+  }
+
+  ButtonStyle _primaryButtonStyle() {
+    return ElevatedButton.styleFrom(
+      backgroundColor: AppColors.primaryMint,
+      foregroundColor: AppColors.surface,
+      disabledBackgroundColor: AppColors.primaryMint.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 0,
+      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _AuthBrandHeader extends StatelessWidget {
+  const _AuthBrandHeader({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Image.asset(
+            'assets/images/maskot_minti.png',
+            width: 118,
+            height: 118,
+            fit: BoxFit.cover,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
+        ),
+      ],
+    );
+  }
+}
+
+class _AuthErrorMessage extends StatelessWidget {
+  const _AuthErrorMessage({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.errorSurface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(color: AppColors.error, height: 1.35),
+            ),
+          ),
+        ],
       ),
     );
   }

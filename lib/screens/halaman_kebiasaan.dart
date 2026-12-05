@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../models/habit.dart';
 import '../providers/habit_provider.dart';
-import '../utils/format_helper.dart';
 import '../widgets/sehatku_drawer.dart';
 
 class HalamanKebiasaan extends StatefulWidget {
@@ -118,7 +117,12 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
     final provider = context.watch<HabitProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pelacak Kebiasaan')),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        title: const AppBrandHeader(compact: true),
+      ),
       drawer: const SehatkuDrawer(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: provider.isLoading ? null : () => _showHabitForm(),

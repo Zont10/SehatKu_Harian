@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/nutrition_product.dart';
 import '../services/nutrition_service.dart';
-import '../utils/format_helper.dart';
 import '../widgets/sehatku_drawer.dart';
 
 class HalamanGizi extends StatefulWidget {
@@ -43,7 +42,12 @@ class _HalamanGiziState extends State<HalamanGizi> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Cek Gizi Makanan')),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        title: const AppBrandHeader(compact: true),
+      ),
       drawer: const SehatkuDrawer(),
       body: ListView(
         padding: const EdgeInsets.all(16),
