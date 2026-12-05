@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/habit.dart';
 import '../providers/habit_provider.dart';
+import '../utils/format_helper.dart';
 import '../widgets/sehatku_drawer.dart';
 
 class HalamanKebiasaan extends StatefulWidget {
@@ -33,32 +34,38 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
   }
 
   Future<void> _showHabitForm([Habit? habit]) async {
-    final draft = await showDialog<_HabitDraft>(
-      context: context,
-      builder: (_) => HabitFormDialog(habit: habit),
+    final result = await Navigator.pushNamed(
+      context,
+      '/habit-form',
+      arguments: habit,
     );
 
-    if (draft == null || !mounted) return;
+    if (result is! Map<String, Object> || !mounted) return;
+    final name = result['name'] as String;
+    final target = result['target'] as double;
+    final unit = result['unit'] as String;
 
     try {
       final provider = context.read<HabitProvider>();
       if (habit == null) {
         await provider.addHabit(
-          name: draft.name,
-          target: draft.target,
-          unit: draft.unit,
+          name: name,
+          target: target,
+          unit: unit,
         );
+        if (mounted) _showError('Target "$name" berhasil ditambahkan.');
       } else {
         await provider.editHabit(
           Habit(
             id: habit.id,
-            name: draft.name,
-            target: draft.target,
-            unit: draft.unit,
+            name: name,
+            target: target,
+            unit: unit,
             progress: habit.progress,
             progressDate: Habit.dateKey(),
           ),
         );
+        if (mounted) _showError('Target "$name" berhasil diperbarui.');
       }
     } catch (error) {
       if (mounted) _showError('Gagal menyimpan target: $error');
@@ -171,8 +178,11 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
 
   Widget _buildHabitCard(Habit habit) {
     final fraction = (habit.progress / habit.target).clamp(0.0, 1.0);
-    final progressText =
-        '${_format(habit.progress)} / ${_format(habit.target)} ${habit.unit}';
+    final progressText = formatProgresTarget(
+      habit.progress,
+      habit.target,
+      habit.unit,
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -218,10 +228,6 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
       ),
     );
   }
-
-  String _format(double value) => value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toStringAsFixed(1);
 }
 
 class _HabitDraft {

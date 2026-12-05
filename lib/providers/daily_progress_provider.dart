@@ -2,12 +2,17 @@ import 'package:flutter/foundation.dart';
 
 import '../database/database_helper.dart';
 import '../models/daily_progress.dart';
+import '../services/firestore_sync_service.dart';
 
 class DailyProgressProvider extends ChangeNotifier {
-  DailyProgressProvider({DatabaseHelper? database})
-    : _database = database ?? DatabaseHelper.instance;
+  DailyProgressProvider({
+    DatabaseHelper? database,
+    FirestoreSyncService? syncService,
+  }) : _database = database ?? DatabaseHelper.instance,
+       _syncService = syncService ?? FirestoreSyncService();
 
   final DatabaseHelper _database;
+  final FirestoreSyncService _syncService;
 
   DailyProgress _today = DailyProgress(date: DailyProgress.dateKey());
   List<DailyProgress> _history = [];
@@ -43,11 +48,28 @@ class DailyProgressProvider extends ChangeNotifier {
     try {
       final currentDate = DateTime.now();
       final startDate = currentDate.subtract(const Duration(days: 6));
-      final rows = await getRange(
+      var rows = await getRange(
         userId,
         startDate: startDate,
         endDate: currentDate,
       );
+      if (rows.isEmpty) {
+        final remoteRows = await _syncService.fetchDailyProgress(
+          userId,
+          startDate: DailyProgress.dateKey(startDate),
+          endDate: DailyProgress.dateKey(currentDate),
+        );
+        for (final item in remoteRows) {
+          await _database.saveDailyProgress(userId, item);
+        }
+        if (remoteRows.isNotEmpty) {
+          rows = await getRange(
+            userId,
+            startDate: startDate,
+            endDate: currentDate,
+          );
+        }
+      }
       final byDate = {for (final item in rows) item.date: item};
       _today =
           byDate[DailyProgress.dateKey()] ??
@@ -114,6 +136,7 @@ class DailyProgressProvider extends ChangeNotifier {
     try {
       _today = update(_today);
       await _database.saveDailyProgress(userId, _today);
+      await _syncService.syncDailyProgress(userId, _today);
       await load(userId);
     } catch (error) {
       _error = error;

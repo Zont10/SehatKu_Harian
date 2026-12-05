@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'screens/halaman_beranda.dart';
+import 'screens/halaman_form_kebiasaan.dart';
 import 'screens/halaman_gizi.dart';
 import 'screens/halaman_kebiasaan.dart';
 import 'screens/halaman_login.dart';
@@ -49,6 +50,7 @@ class SehatkuHarianApp extends StatelessWidget {
           '/app': (_) => const _GerbangAplikasi(),
           '/home': (_) => const HalamanBeranda(),
           '/habits': (_) => const HalamanKebiasaan(),
+          '/habit-form': (_) => const HalamanFormKebiasaan(),
           '/nutrition': (_) => const HalamanGizi(),
           '/hydration': (_) =>
               const HalamanWellness(feature: WellnessFeature.hydration),

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
 import '../models/nutrition_product.dart';
 
 class NutritionService {
@@ -10,7 +11,7 @@ class NutritionService {
 
   NutritionService({
     http.Client? client,
-    this._timeout = const Duration(seconds: 15),
+    this._timeout = ApiConfig.defaultTimeout,
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
@@ -26,13 +27,13 @@ class NutritionService {
       );
     }
 
-    final uri = Uri.https('world.openfoodfacts.org', '/cgi/search.pl', {
+    final uri = Uri.https(ApiConfig.baseHost, ApiConfig.searchPath, {
       'search_terms': normalizedQuery,
       'search_simple': '1',
       'action': 'process',
       'json': '1',
-      'page_size': '5',
-      'fields': 'product_name,brands,nutriments,image_front_small_url',
+      'page_size': ApiConfig.defaultPageSize.toString(),
+      'fields': ApiConfig.searchFields,
     });
     final response = await _get(uri);
 
@@ -61,7 +62,7 @@ class NutritionService {
       final response = await _client
           .get(
             uri,
-            headers: const {'User-Agent': 'SehatkuHarian/1.0 (Flutter app)'},
+            headers: const {'User-Agent': ApiConfig.userAgent},
           )
           .timeout(_timeout);
       if (response.statusCode == 200) return response;

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/nutrition_product.dart';
 import '../services/nutrition_service.dart';
+import '../utils/format_helper.dart';
 import '../widgets/sehatku_drawer.dart';
 
 class HalamanGizi extends StatefulWidget {
@@ -167,14 +168,6 @@ class _NutritionCard extends StatelessWidget {
 
   final NutritionProduct product;
 
-  String _value(double? value, String unit) {
-    if (value == null) return '-';
-    final formatted = value == value.roundToDouble()
-        ? value.toInt().toString()
-        : value.toStringAsFixed(1);
-    return '$formatted $unit';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -229,27 +222,27 @@ class _NutritionCard extends StatelessWidget {
               children: [
                 _NutritionChip(
                   label: 'Energi',
-                  value: _value(product.energyKcal, 'kcal'),
+                  value: formatNilaiDenganSatuan(product.energyKcal, 'kcal'),
                 ),
                 _NutritionChip(
                   label: 'Protein',
-                  value: _value(product.proteinG, 'g'),
+                  value: formatNilaiDenganSatuan(product.proteinG, 'g'),
                 ),
                 _NutritionChip(
                   label: 'Karbohidrat',
-                  value: _value(product.carbohydratesG, 'g'),
+                  value: formatNilaiDenganSatuan(product.carbohydratesG, 'g'),
                 ),
                 _NutritionChip(
                   label: 'Lemak',
-                  value: _value(product.fatG, 'g'),
+                  value: formatNilaiDenganSatuan(product.fatG, 'g'),
                 ),
                 _NutritionChip(
                   label: 'Gula',
-                  value: _value(product.sugarsG, 'g'),
+                  value: formatNilaiDenganSatuan(product.sugarsG, 'g'),
                 ),
                 _NutritionChip(
                   label: 'Natrium',
-                  value: _value(product.sodiumG, 'g'),
+                  value: formatNilaiDenganSatuan(product.sodiumG, 'g'),
                 ),
               ],
             ),

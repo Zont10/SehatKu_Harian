@@ -1,0 +1,126 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/daily_progress.dart';
+import '../models/habit.dart';
+
+/// Layanan sinkronisasi data utama (`habits` dan `daily_progress`) ke Cloud Firestore.
+///
+/// Bekerja bersama SQLite lokal sebagai cache: setiap operasi tetap aman bila
+/// perangkat sedang offline atau pengguna belum login.
+class FirestoreSyncService {
+  String? get _currentUid {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FirebaseFirestore? get _firestore {
+    try {
+      return FirebaseFirestore.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> syncHabit(Habit habit) async {
+    final uid = _currentUid;
+    final firestore = _firestore;
+    if (uid == null || firestore == null || habit.id == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(uid)
+          .collection('habits')
+          .doc(habit.id.toString())
+          .set({
+            ...habit.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (_) {
+      // Tetap lanjut memakai cache SQLite lokal saat offline/gagal sinkron.
+    }
+  }
+
+  Future<void> deleteHabit(int id) async {
+    final uid = _currentUid;
+    final firestore = _firestore;
+    if (uid == null || firestore == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(uid)
+          .collection('habits')
+          .doc(id.toString())
+          .delete();
+    } catch (_) {
+      // Tetap lanjut memakai cache SQLite lokal saat offline/gagal sinkron.
+    }
+  }
+
+  Future<List<Habit>> fetchHabits() async {
+    final uid = _currentUid;
+    final firestore = _firestore;
+    if (uid == null || firestore == null) return const [];
+
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(uid)
+          .collection('habits')
+          .get();
+      return snapshot.docs
+          .map((doc) => Habit.fromMap(doc.data()))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncDailyProgress(String userId, DailyProgress progress) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('daily_progress')
+          .doc(progress.date)
+          .set({
+            ...progress.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (_) {
+      // Tetap lanjut memakai cache SQLite lokal saat offline/gagal sinkron.
+    }
+  }
+
+  Future<List<DailyProgress>> fetchDailyProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) return const [];
+
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('daily_progress')
+          .where('date', isGreaterThanOrEqualTo: startDate)
+          .where('date', isLessThanOrEqualTo: endDate)
+          .get();
+      return snapshot.docs
+          .map((doc) => DailyProgress.fromMap(doc.data()))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+}
