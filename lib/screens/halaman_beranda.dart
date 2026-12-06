@@ -151,7 +151,11 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
           if (snapshot.hasError) {
             return _StateMessage(
               message: 'Profil belum dapat dimuat.',
-              onRetry: () => setState(() => _futureProfil = _muatProfil()),
+              onRetry: () {
+                setState(() {
+                  _futureProfil = _muatProfil();
+                });
+              },
             );
           }
 

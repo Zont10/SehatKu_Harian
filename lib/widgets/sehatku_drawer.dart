@@ -19,7 +19,7 @@ class _SehatkuDrawerState extends State<SehatkuDrawer> {
   static const _mainDestinations = [
     ('/home', 'Beranda', Icons.home_outlined),
     ('/hydration', 'Hidrasi & Minum Air', Icons.water_drop_outlined),
-    ('/nutrition', 'Cek Gizi Makanan', Icons.restaurant_outlined),
+    ('/nutrition', 'Cek & Input Gizi Makanan', Icons.restaurant_outlined),
     ('/exercise', 'Pelacak Olahraga', Icons.directions_run_outlined),
     ('/sleep-mood', 'Tidur & Mood Harian', Icons.bedtime_outlined),
   ];

@@ -65,7 +65,9 @@ class _HalamanGiziState extends State<HalamanGizi> {
   void _search() {
     if (!_formKey.currentState!.validate()) return;
     final query = _queryController.text.trim();
-    setState(() => _searchFuture = _searchHybrid(query));
+    setState(() {
+      _searchFuture = _searchHybrid(query);
+    });
   }
 
   Future<List<NutritionProduct>> _searchHybrid(String query) async {
@@ -101,21 +103,15 @@ class _HalamanGiziState extends State<HalamanGizi> {
   }
 
   Future<void> _openCheck(NutritionProduct product) async {
-    final selection = await showModalBottomSheet<_PortionSelection>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _PortionPicker(product: product, forCheck: true),
-    );
-    if (selection == null || !mounted) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    final scale = selection.grams / 100;
+    final grams = product.servingQuantityG ?? 100;
+    final scale = grams / 100;
     final provider = context.read<NutritionCheckProvider>();
     final check = NutritionCheck(
       name: product.name,
       source: product.source,
-      grams: selection.grams,
+      grams: grams,
       caloriesKcal: (product.energyKcal ?? 0) * scale,
       carbohydratesG: (product.carbohydratesG ?? 0) * scale,
       proteinG: (product.proteinG ?? 0) * scale,
@@ -228,34 +224,48 @@ class _HalamanGiziState extends State<HalamanGizi> {
                 foregroundColor: AppColors.surface,
               ),
               icon: const Icon(Icons.edit_note, size: 18),
-              label: const Text('Input Makanan'),
+              label: const Text('Catat Makanan'),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Form(
           key: _formKey,
-          child: TextFormField(
-            controller: _queryController,
-            textInputAction: TextInputAction.search,
-            onFieldSubmitted: (_) => _search(),
-            decoration: InputDecoration(
-              hintText: 'Contoh: nasi, telur, biskuit',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _queryController,
+                  textInputAction: TextInputAction.search,
+                  onFieldSubmitted: (_) => _search(),
+                  decoration: InputDecoration(
+                    hintText: 'Ketik makanan yang ingin dicek',
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Masukkan nama makanan.'
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
                 onPressed: _search,
-                icon: const Icon(Icons.arrow_forward),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.aqua,
+                  foregroundColor: AppColors.surface,
+                  minimumSize: const Size(0, 56),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                child: const Text('Cek Gizi'),
               ),
-              filled: true,
-              fillColor: AppColors.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Masukkan nama makanan.'
-                : null,
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -601,121 +611,115 @@ class _NutritionCard extends StatelessWidget {
       color: AppColors.surface,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (product.imageUrl != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Image.network(
-                      product.imageUrl!,
-                      width: 58,
-                      height: 58,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.restaurant,
-                        size: 44,
-                        color: AppColors.primaryMint,
-                      ),
-                    ),
-                  )
-                else
-                  const Padding(
-                    padding: EdgeInsets.only(right: 10),
-                    child: CircleAvatar(
-                      backgroundColor: AppColors.softMint,
-                      child: Icon(
-                        Icons.rice_bowl_outlined,
-                        color: AppColors.primaryMint,
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w800,
+      child: InkWell(
+        onTap: onCheck,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (product.imageUrl != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Image.network(
+                        product.imageUrl!,
+                        width: 58,
+                        height: 58,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.restaurant,
+                          size: 44,
+                          color: AppColors.primaryMint,
                         ),
                       ),
-                      Text(
-                        product.source == 'TKPI Indonesia'
-                            ? 'Makanan lokal • TKPI Indonesia'
-                            : '${product.brands.isEmpty ? 'Produk kemasan' : product.brands} • Open Food Facts',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 11,
+                    )
+                  else
+                    const Padding(
+                      padding: EdgeInsets.only(right: 10),
+                      child: CircleAvatar(
+                        backgroundColor: AppColors.softMint,
+                        child: Icon(
+                          Icons.rice_bowl_outlined,
+                          color: AppColors.primaryMint,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _NutritionChip(
-                  label: 'Energi',
-                  value: formatNilaiDenganSatuan(product.energyKcal, 'kcal'),
-                ),
-                _NutritionChip(
-                  label: 'Protein',
-                  value: formatNilaiDenganSatuan(product.proteinG, 'g'),
-                ),
-                _NutritionChip(
-                  label: 'Karbo',
-                  value: formatNilaiDenganSatuan(product.carbohydratesG, 'g'),
-                ),
-                _NutritionChip(
-                  label: 'Lemak',
-                  value: formatNilaiDenganSatuan(product.fatG, 'g'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onCheck,
-                    icon: const Icon(Icons.search, size: 17),
-                    label: const Text('Cek Gizi'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.aqua,
-                      side: const BorderSide(color: AppColors.aqua),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          product.source == 'TKPI Indonesia'
+                              ? 'Makanan lokal • TKPI Indonesia'
+                              : '${product.brands.isEmpty ? 'Produk kemasan' : product.brands} • Open Food Facts',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add, size: 17),
-                    label: const Text('Catat ke Jurnal'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primaryMint,
-                      foregroundColor: AppColors.surface,
-                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _NutritionChip(
+                    label: 'Energi',
+                    value: formatNilaiDenganSatuan(product.energyKcal, 'kcal'),
+                  ),
+                  _NutritionChip(
+                    label: 'Protein',
+                    value: formatNilaiDenganSatuan(product.proteinG, 'g'),
+                  ),
+                  _NutritionChip(
+                    label: 'Karbo',
+                    value: formatNilaiDenganSatuan(product.carbohydratesG, 'g'),
+                  ),
+                  _NutritionChip(
+                    label: 'Lemak',
+                    value: formatNilaiDenganSatuan(product.fatG, 'g'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Ketuk kartu untuk cek gizi dan menyimpan riwayat.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add, size: 17),
+                  label: const Text('Catat ke Jurnal'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryMint,
+                    foregroundColor: AppColors.surface,
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -850,148 +854,6 @@ class _MealLogCard extends StatelessWidget {
 }
 
 enum _NutritionStatus { hungry, ideal, full }
-
-class _PortionSelection {
-  const _PortionSelection({required this.grams, required this.mealType});
-
-  final double grams;
-  final MealType mealType;
-}
-
-class _PortionPicker extends StatefulWidget {
-  const _PortionPicker({required this.product, this.forCheck = false});
-
-  final NutritionProduct product;
-  final bool forCheck;
-
-  @override
-  State<_PortionPicker> createState() => _PortionPickerState();
-}
-
-class _PortionPickerState extends State<_PortionPicker> {
-  late double _baseGrams;
-  double _multiplier = 1;
-  MealType _mealType = _mealTypeNow();
-  final _customGramsController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _baseGrams = widget.product.servingQuantityG ?? 100;
-  }
-
-  @override
-  void dispose() {
-    _customGramsController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final grams = _baseGrams * _multiplier;
-    final scale = grams / 100;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.product.name,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.forCheck
-                  ? 'Pilih takaran untuk melihat nilai gizinya. '
-                        'Pengecekan tidak masuk jurnal makan.'
-                  : 'Pilih takaran dan waktu makan. '
-                        'Nilai dihitung dari data per 100 g.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final option in _portionOptions(widget.product))
-                  ChoiceChip(
-                    label: Text(option.$1),
-                    selected: _baseGrams == option.$2,
-                    onSelected: (_) => setState(() => _baseGrams = option.$2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                const Text('Jumlah porsi'),
-                const Spacer(),
-                IconButton(
-                  onPressed: _multiplier > 0.5
-                      ? () => setState(() => _multiplier -= 0.5)
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                Text(
-                  '${_multiplier.toStringAsFixed(1)}x',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                IconButton(
-                  onPressed: () => setState(() => _multiplier += 0.5),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ],
-            ),
-            if (!widget.forCheck)
-              DropdownButtonFormField<MealType>(
-                initialValue: _mealType,
-                decoration: const InputDecoration(labelText: 'Waktu makan'),
-                items: [
-                  for (final meal in MealType.values)
-                    DropdownMenuItem(
-                      value: meal,
-                      child: Text(_mealLabel(meal)),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _mealType = value);
-                },
-              ),
-            const SizedBox(height: 10),
-            Text(
-              '${grams.round()} g • ${((widget.product.energyKcal ?? 0) * scale).round()} kkal',
-              style: const TextStyle(
-                color: AppColors.primaryMint,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                context,
-                _PortionSelection(grams: grams, mealType: _mealType),
-              ),
-              child: Text(
-                widget.forCheck ? 'Simpan ke riwayat cek' : 'Catat makanan',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 List<(String, double)> _portionOptions(NutritionProduct product) => [
   if (product.servingQuantityG != null) ('1 Sajian', product.servingQuantityG!),
