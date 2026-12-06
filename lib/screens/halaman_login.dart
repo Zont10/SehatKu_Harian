@@ -52,6 +52,49 @@ class _HalamanLoginState extends State<HalamanLogin> {
     }
   }
 
+  Future<void> _lupaKataSandi() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _ResetPasswordDialog(initialEmail: _emailController.text.trim()),
+    );
+    if (email == null || email.isEmpty || !mounted) return;
+
+    setState(() => _sedangProses = true);
+    try {
+      await _authService.kirimEmailResetKataSandi(email);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Email terkirim'),
+          content: Text(
+            'Tautan untuk mengubah kata sandi telah dikirim ke $email. '
+            'Periksa juga folder spam jika belum terlihat.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      final message = switch (error.code) {
+        'invalid-email' => 'Format email tidak valid.',
+        'user-not-found' =>
+          'Email belum terdaftar. Periksa kembali alamat emailmu.',
+        _ => 'Email reset gagal dikirim. Coba lagi.',
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _sedangProses = false);
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -153,6 +196,18 @@ class _HalamanLoginState extends State<HalamanLogin> {
                                   value == null || value.isEmpty
                                   ? 'Kata sandi tidak boleh kosong'
                                   : null,
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _sedangProses
+                                    ? null
+                                    : _lupaKataSandi,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.primaryMint,
+                                ),
+                                child: const Text('Lupa kata sandi?'),
+                              ),
                             ),
                             const SizedBox(height: 24),
                             SizedBox(
@@ -257,6 +312,62 @@ class _HalamanLoginState extends State<HalamanLogin> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       textStyle: const TextStyle(fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final email = _controller.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = 'Masukkan email yang valid.');
+      return;
+    }
+    Navigator.pop(context, email);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Lupa kata sandi?'),
+      content: TextField(
+        controller: _controller,
+        autofocus: widget.initialEmail.isEmpty,
+        keyboardType: TextInputType.emailAddress,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(labelText: 'Email akun', errorText: _error),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Kirim email')),
+      ],
     );
   }
 }

@@ -13,8 +13,11 @@ import 'screens/halaman_onboarding.dart';
 import 'screens/halaman_registrasi.dart';
 import 'screens/halaman_setup_profil.dart';
 import 'screens/halaman_wellness.dart';
+import 'screens/halaman_pengaturan.dart';
+import 'screens/halaman_olahraga.dart';
 import 'providers/habit_provider.dart';
 import 'providers/daily_progress_provider.dart';
+import 'providers/workout_provider.dart';
 import 'services/auth_service.dart';
 import 'services/onboarding_service.dart';
 import 'services/profile_service.dart';
@@ -34,6 +37,7 @@ class SehatkuHarianApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => HabitProvider()),
         ChangeNotifierProvider(create: (_) => DailyProgressProvider()),
+        ChangeNotifierProvider(create: (_) => WorkoutProvider()),
       ],
       child: MaterialApp(
         title: 'Sehatku Harian',
@@ -54,12 +58,12 @@ class SehatkuHarianApp extends StatelessWidget {
           '/nutrition': (_) => const HalamanGizi(),
           '/hydration': (_) =>
               const HalamanWellness(feature: WellnessFeature.hydration),
-          '/exercise': (_) =>
-              const HalamanWellness(feature: WellnessFeature.exercise),
+          '/exercise': (_) => const HalamanOlahraga(),
           '/sleep-mood': (_) =>
               const HalamanWellness(feature: WellnessFeature.sleepMood),
           '/weekly': (_) =>
               const HalamanWellness(feature: WellnessFeature.weekly),
+          '/settings': (_) => const HalamanPengaturan(),
         },
         home: const _GerbangAplikasi(),
       ),

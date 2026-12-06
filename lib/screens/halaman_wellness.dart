@@ -40,6 +40,9 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   _EvaluationMetric _evaluationMetric = _EvaluationMetric.water;
   int _periodOffset = 0;
   Future<List<DailyProgress>>? _evaluationFuture;
+  _EvaluationPeriod _hydrationPeriod = _EvaluationPeriod.weekly;
+  int _hydrationPeriodOffset = 0;
+  Future<List<DailyProgress>>? _hydrationFuture;
 
   String get _title => switch (widget.feature) {
     WellnessFeature.hydration => 'Hidrasi & Minum Air',
@@ -56,6 +59,8 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       _loadProgress();
       if (widget.feature == WellnessFeature.weekly) {
         _loadEvaluationData();
+      } else if (widget.feature == WellnessFeature.hydration) {
+        _loadHydrationData();
       }
     });
   }
@@ -128,6 +133,59 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     if (amount > 0 && _periodOffset >= 0) return;
     setState(() => _periodOffset += amount);
     _loadEvaluationData();
+  }
+
+  void _loadHydrationData() {
+    if (widget.feature != WellnessFeature.hydration) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    setState(() {
+      _hydrationFuture = _fetchPeriodData(
+        uid,
+        period: _hydrationPeriod,
+        offset: _hydrationPeriodOffset,
+      );
+    });
+  }
+
+  ({DateTime start, DateTime end}) _rangeFor(
+    _EvaluationPeriod period,
+    int offset,
+  ) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final length = period == _EvaluationPeriod.weekly ? 7 : 30;
+    final end = today.add(Duration(days: offset * length));
+    return (start: end.subtract(Duration(days: length - 1)), end: end);
+  }
+
+  Future<List<DailyProgress>> _fetchPeriodData(
+    String uid, {
+    required _EvaluationPeriod period,
+    required int offset,
+  }) async {
+    final range = _rangeFor(period, offset);
+    final rows = await context.read<DailyProgressProvider>().getRange(
+      uid,
+      startDate: range.start,
+      endDate: range.end,
+    );
+    final byDate = {for (final item in rows) item.date: item};
+    return [
+      for (
+        var date = range.start;
+        !date.isAfter(range.end);
+        date = date.add(const Duration(days: 1))
+      )
+        byDate[DailyProgress.dateKey(date)] ??
+            DailyProgress(date: DailyProgress.dateKey(date)),
+    ];
+  }
+
+  void _changeHydrationPeriod(int amount) {
+    if (amount > 0 && _hydrationPeriodOffset >= 0) return;
+    setState(() => _hydrationPeriodOffset += amount);
+    _loadHydrationData();
   }
 
   Future<void> _addWater(int amount) async {
@@ -297,27 +355,370 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     HealthProfile profile,
     DailyProgressProvider progress,
   ) {
-    final percentage = DailyProgress.percentage(
-      progress.today.waterMl,
-      profile.targetAirMl,
-    );
-    return _ProgressCard(
-      title: 'Air hari ini',
-      value: '${progress.today.waterMl} / ${profile.targetAirMl} ml',
-      percentage: percentage,
-      color: AppColors.aqua,
-      icon: Icons.water_drop_outlined,
-      actions: [
-        OutlinedButton(
-          onPressed: () => _addWater(250),
-          child: const Text('+250 ml'),
+    final total = progress.today.waterMl;
+    final target = profile.targetAirMl;
+    final percentage = DailyProgress.percentage(total, target);
+    final status = _hydrationStatus(total, target);
+
+    return Column(
+      children: [
+        Card(
+          elevation: 0,
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 120,
+                        child: Row(
+                          children: [
+                            Image.asset(
+                              _hydrationMascot(status),
+                              width: 100,
+                              height: 120,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.softMint,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Text(
+                                  _hydrationMessage(status, total, target),
+                                  style: const TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 12,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _waterButton(
+                            label: '+250 ml',
+                            onPressed: () => _addWater(250),
+                          ),
+                          _waterButton(
+                            label: '+500 ml',
+                            onPressed: () => _addWater(500),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _addCustomWater,
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Kustom'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.aqua,
+                              side: const BorderSide(color: AppColors.aqua),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _HydrationRing(
+                  percentage: percentage,
+                  total: total,
+                  target: target,
+                ),
+              ],
+            ),
+          ),
         ),
-        OutlinedButton(
-          onPressed: () => _addWater(500),
-          child: const Text('+500 ml'),
-        ),
+        const SizedBox(height: 16),
+        _buildHydrationStatusCard(total, target, status),
+        const SizedBox(height: 16),
+        _buildHydrationStatistics(profile),
       ],
     );
+  }
+
+  Widget _waterButton({
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.aqua,
+        foregroundColor: AppColors.surface,
+      ),
+      child: Text(label),
+    );
+  }
+
+  Future<void> _addCustomWater() async {
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (_) => const _CustomWaterDialog(),
+    );
+    if (amount != null) await _addWater(amount);
+  }
+
+  _HydrationStatus _hydrationStatus(int total, int target) {
+    if (total < target) return _HydrationStatus.thirsty;
+    if (total < target * 2) return _HydrationStatus.normal;
+    return _HydrationStatus.tooMuch;
+  }
+
+  String _hydrationMascot(_HydrationStatus status) {
+    return switch (status) {
+      _HydrationStatus.thirsty => 'assets/images/maskot_minti_haus.png',
+      _HydrationStatus.normal => 'assets/images/minti_senang_tidakhaus.png',
+      _HydrationStatus.tooMuch => 'assets/images/minti_kembung.png',
+    };
+  }
+
+  String _hydrationMessage(_HydrationStatus status, int total, int target) {
+    return switch (status) {
+      _HydrationStatus.thirsty =>
+        'Ayo minum lagi! Kurang ${target - total} ml buat capai targetmu hari ini 💧',
+      _HydrationStatus.normal =>
+        'Mantap! Target $target ml sudah tercapai, tubuhmu tetap segar! 🎉',
+      _HydrationStatus.tooMuch =>
+        'Waduh, sudah $total ml (2x lipat target)! Istirahat minum dulu ya biar nggak kembung 🫧',
+    };
+  }
+
+  Widget _buildHydrationStatusCard(
+    int total,
+    int target,
+    _HydrationStatus activeStatus,
+  ) {
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Mood Minti Hari Ini',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Target saat ini $target ml per hari',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (final status in _HydrationStatus.values)
+                  Expanded(
+                    child: _HydrationStatusTile(
+                      status: status,
+                      selected: activeStatus == status,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHydrationStatistics(HealthProfile profile) {
+    final future = _hydrationFuture;
+    if (future == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
+    return FutureBuilder<List<DailyProgress>>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        final days = snapshot.data ?? const <DailyProgress>[];
+        final entries = _hydrationEntries(days);
+        final values = entries.map((entry) => entry.value).toList();
+        final average = values.isEmpty
+            ? 0.0
+            : values.reduce((a, b) => a + b) / values.length;
+        final achieved = values
+            .where((value) => value >= profile.targetAirMl)
+            .length;
+        final range = _rangeFor(_hydrationPeriod, _hydrationPeriodOffset);
+
+        return Card(
+          elevation: 0,
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Statistik Minum Minti',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    SegmentedButton<_EvaluationPeriod>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _EvaluationPeriod.weekly,
+                          label: Text('Minggu'),
+                        ),
+                        ButtonSegment(
+                          value: _EvaluationPeriod.monthly,
+                          label: Text('Bulan'),
+                        ),
+                      ],
+                      selected: {_hydrationPeriod},
+                      onSelectionChanged: (selection) {
+                        setState(() {
+                          _hydrationPeriod = selection.first;
+                          _hydrationPeriodOffset = 0;
+                        });
+                        _loadHydrationData();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => _changeHydrationPeriod(-1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '${_shortDate(DailyProgress.dateKey(range.start))} - '
+                        '${_shortDate(DailyProgress.dateKey(range.end))}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _hydrationPeriodOffset < 0
+                          ? () => _changeHydrationPeriod(1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                Text(
+                  'Rata-rata: ${average.round()} ml/hari  •  '
+                  'Target: ${profile.targetAirMl} ml',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  'Hari tercapai: $achieved/${entries.length}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.aqua,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _EvaluationChart(
+                  entries: entries,
+                  target: profile.targetAirMl.toDouble(),
+                  color: AppColors.aqua,
+                  targetLabel: '${profile.targetAirMl} ml',
+                ),
+                const SizedBox(height: 12),
+                for (final entry in entries)
+                  _EvaluationDetailCard(
+                    entry: entry,
+                    target: profile.targetAirMl.toDouble(),
+                    color: AppColors.aqua,
+                    unit: 'ml',
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<_EvaluationEntry> _hydrationEntries(List<DailyProgress> days) {
+    if (_hydrationPeriod == _EvaluationPeriod.weekly) {
+      return [
+        for (final day in days)
+          _EvaluationEntry(
+            label: _shortDate(day.date),
+            value: day.waterMl.toDouble(),
+          ),
+      ];
+    }
+
+    final entries = <_EvaluationEntry>[];
+    for (var start = 0; start < days.length; start += 7) {
+      final group = days.skip(start).take(7).toList();
+      final average = group.isEmpty
+          ? 0.0
+          : group.map((day) => day.waterMl.toDouble()).reduce((a, b) => a + b) /
+                group.length;
+      entries.add(
+        _EvaluationEntry(
+          label: 'Mgg ${entries.length + 1}',
+          value: average,
+          detail:
+              '${_shortDate(group.first.date)} - '
+              '${_shortDate(group.last.date)}',
+        ),
+      );
+    }
+    return entries;
   }
 
   Widget _buildExercise(HealthProfile profile, DailyProgressProvider progress) {
@@ -724,6 +1125,181 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   }
 }
 
+enum _HydrationStatus { thirsty, normal, tooMuch }
+
+class _HydrationRing extends StatelessWidget {
+  const _HydrationRing({
+    required this.percentage,
+    required this.total,
+    required this.target,
+  });
+
+  final double percentage;
+  final int total;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 118,
+      height: 118,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 112,
+            height: 112,
+            child: CircularProgressIndicator(
+              value: 1,
+              strokeWidth: 10,
+              color: AppColors.aqua.withValues(alpha: 0.12),
+            ),
+          ),
+          SizedBox(
+            width: 112,
+            height: 112,
+            child: CircularProgressIndicator(
+              value: percentage,
+              strokeWidth: 10,
+              color: AppColors.aqua,
+              strokeCap: StrokeCap.round,
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.water_drop, color: AppColors.aqua, size: 22),
+              const SizedBox(height: 2),
+              Text(
+                '$total/$target',
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '${(percentage * 100).round()}%',
+                style: const TextStyle(
+                  color: AppColors.aqua,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HydrationStatusTile extends StatelessWidget {
+  const _HydrationStatusTile({required this.status, required this.selected});
+
+  final _HydrationStatus status;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = switch (status) {
+      _HydrationStatus.thirsty => (
+        'Haus',
+        'assets/images/maskot_minti_haus.png',
+      ),
+      _HydrationStatus.normal => (
+        'Cukup',
+        'assets/images/minti_senang_tidakhaus.png',
+      ),
+      _HydrationStatus.tooMuch => (
+        'Kembung',
+        'assets/images/minti_kembung.png',
+      ),
+    };
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      decoration: BoxDecoration(
+        color: selected
+            ? AppColors.aqua.withValues(alpha: 0.12)
+            : AppColors.background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: selected ? AppColors.aqua : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          Image.asset(data.$2, width: 58, height: 58, fit: BoxFit.contain),
+          const SizedBox(height: 4),
+          Text(
+            data.$1,
+            style: TextStyle(
+              color: selected ? AppColors.aqua : AppColors.textSecondary,
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomWaterDialog extends StatefulWidget {
+  const _CustomWaterDialog();
+
+  @override
+  State<_CustomWaterDialog> createState() => _CustomWaterDialogState();
+}
+
+class _CustomWaterDialogState extends State<_CustomWaterDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final amount = int.tryParse(_controller.text.trim());
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'Masukkan jumlah ml lebih dari 0.');
+      return;
+    }
+    Navigator.pop(context, amount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tambah air kustom'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: 'Jumlah air (ml)',
+          hintText: 'Contoh: 150',
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Tambah')),
+      ],
+    );
+  }
+}
+
 class _EvaluationEntry {
   const _EvaluationEntry({
     required this.label,
@@ -981,7 +1557,6 @@ class _ProgressCard extends StatelessWidget {
     required this.percentage,
     required this.color,
     required this.icon,
-    this.actions = const [],
   });
 
   final String title;
@@ -989,7 +1564,6 @@ class _ProgressCard extends StatelessWidget {
   final double percentage;
   final Color color;
   final IconData icon;
-  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1026,10 +1600,6 @@ class _ProgressCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text('${(percentage * 100).round()}% tercapai'),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, children: actions),
-            ],
           ],
         ),
       ),

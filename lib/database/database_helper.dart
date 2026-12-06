@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/daily_progress.dart';
 import '../models/habit.dart';
+import '../models/workout_session.dart';
 
 class DatabaseHelper {
   DatabaseHelper._();
@@ -11,6 +12,7 @@ class DatabaseHelper {
   static const _databaseName = 'sehatku_harian.db';
   static const _tableName = 'habits';
   static const _dailyProgressTable = 'daily_progress';
+  static const _workoutTable = 'workout_sessions';
   Database? _database;
 
   Future<Database> get database async {
@@ -19,7 +21,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -32,10 +34,14 @@ class DatabaseHelper {
           )
         ''');
         await _createDailyProgressTable(db);
+        await _createWorkoutTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await _createDailyProgressTable(db);
+        }
+        if (oldVersion < 3) {
+          await _createWorkoutTable(db);
         }
       },
     );
@@ -130,6 +136,41 @@ class DatabaseHelper {
         sleep_start TEXT,
         sleep_end TEXT,
         PRIMARY KEY (user_id, date)
+      )
+    ''');
+  }
+
+  Future<int> insertWorkoutSession(
+    String userId,
+    WorkoutSession session,
+  ) async {
+    final db = await database;
+    return db.insert(_workoutTable, {'user_id': userId, ...session.toMap()});
+  }
+
+  Future<List<WorkoutSession>> getWorkoutSessions(String userId) async {
+    final db = await database;
+    final rows = await db.query(
+      _workoutTable,
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'completed_at DESC',
+    );
+    return rows.map(WorkoutSession.fromMap).toList();
+  }
+
+  Future<void> _createWorkoutTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_workoutTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        activity_name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        intensity TEXT NOT NULL,
+        duration_seconds INTEGER NOT NULL,
+        calories_kcal INTEGER NOT NULL,
+        started_at TEXT NOT NULL,
+        completed_at TEXT NOT NULL
       )
     ''');
   }

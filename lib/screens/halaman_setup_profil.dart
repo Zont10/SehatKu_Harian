@@ -181,7 +181,7 @@ class _HalamanSetupProfilState extends State<HalamanSetupProfil> {
     if (_sedangMenyimpan) return;
 
     if (widget.modeEdit) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pushNamedAndRemoveUntil('/app', (_) => false);
       return;
     }
 

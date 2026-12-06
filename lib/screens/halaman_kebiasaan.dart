@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/habit.dart';
 import '../providers/habit_provider.dart';
+import '../utils/app_colors.dart';
+import '../utils/format_helper.dart';
+import '../widgets/app_brand_header.dart';
 import '../widgets/sehatku_drawer.dart';
 
 class HalamanKebiasaan extends StatefulWidget {
@@ -47,11 +50,7 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
     try {
       final provider = context.read<HabitProvider>();
       if (habit == null) {
-        await provider.addHabit(
-          name: name,
-          target: target,
-          unit: unit,
-        );
+        await provider.addHabit(name: name, target: target, unit: unit);
         if (mounted) _showError('Target "$name" berhasil ditambahkan.');
       } else {
         await provider.editHabit(

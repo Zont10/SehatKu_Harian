@@ -27,6 +27,7 @@ class _SehatkuDrawerState extends State<SehatkuDrawer> {
   static const _accountDestinations = [
     ('/weekly', 'Evaluasi Mingguan', Icons.bar_chart_outlined),
     ('/profile', 'Profil Kesehatan', Icons.person_outline),
+    ('/settings', 'Pengaturan', Icons.settings_outlined),
   ];
 
   @override

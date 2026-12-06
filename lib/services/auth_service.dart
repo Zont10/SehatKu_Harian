@@ -43,4 +43,8 @@ class AuthService {
   }
 
   Future<void> logout() => _auth.signOut();
+
+  Future<void> kirimEmailResetKataSandi(String email) {
+    return _auth.sendPasswordResetEmail(email: email);
+  }
 }
