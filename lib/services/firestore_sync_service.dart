@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/daily_progress.dart';
+import '../models/food_log.dart';
 import '../models/habit.dart';
+import '../models/nutrition_check.dart';
 
 /// Layanan sinkronisasi data utama (`habits` dan `daily_progress`) ke Cloud Firestore.
 ///
@@ -73,9 +75,7 @@ class FirestoreSyncService {
           .doc(uid)
           .collection('habits')
           .get();
-      return snapshot.docs
-          .map((doc) => Habit.fromMap(doc.data()))
-          .toList();
+      return snapshot.docs.map((doc) => Habit.fromMap(doc.data())).toList();
     } catch (_) {
       return const [];
     }
@@ -119,6 +119,109 @@ class FirestoreSyncService {
       return snapshot.docs
           .map((doc) => DailyProgress.fromMap(doc.data()))
           .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncFoodLog(String userId, FoodLog log) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    try {
+      final reference = firestore
+          .collection('users')
+          .doc(userId)
+          .collection('food_logs')
+          .doc(log.id?.toString());
+      await reference.set({
+        ...log.toMap(),
+        'loggedAt': Timestamp.fromDate(log.loggedAt),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // SQLite tetap menjadi sumber data lokal saat offline/gagal sinkron.
+    }
+  }
+
+  Future<void> deleteFoodLog(String userId, int id) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('food_logs')
+          .doc(id.toString())
+          .delete();
+    } catch (_) {
+      // Penghapusan lokal tetap berhasil saat perangkat offline.
+    }
+  }
+
+  Future<List<FoodLog>> fetchFoodLogs(String userId) async {
+    final firestore = _firestore;
+    if (firestore == null) return const [];
+
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('food_logs')
+          .orderBy('logged_at')
+          .get();
+      return [
+        for (final document in snapshot.docs)
+          FoodLog.fromMap({
+            ...document.data(),
+            'id': int.tryParse(document.id),
+          }),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncNutritionCheck(String userId, NutritionCheck check) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('nutrition_checks')
+          .doc(check.id?.toString())
+          .set({
+            ...check.toMap(),
+            'checkedAt': Timestamp.fromDate(check.checkedAt),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (_) {
+      // Riwayat lokal tetap tersedia saat offline/gagal sinkron.
+    }
+  }
+
+  Future<List<NutritionCheck>> fetchNutritionChecks(String userId) async {
+    final firestore = _firestore;
+    if (firestore == null) return const [];
+
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('nutrition_checks')
+          .orderBy('checked_at', descending: true)
+          .limit(30)
+          .get();
+      return [
+        for (final document in snapshot.docs)
+          NutritionCheck.fromMap({
+            ...document.data(),
+            'id': int.tryParse(document.id),
+          }),
+      ];
     } catch (_) {
       return const [];
     }

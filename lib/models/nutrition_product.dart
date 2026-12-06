@@ -9,6 +9,8 @@ class NutritionProduct {
     required this.fatG,
     required this.sugarsG,
     required this.sodiumG,
+    this.source = 'Open Food Facts',
+    this.servingQuantityG,
   });
 
   final String name;
@@ -20,6 +22,8 @@ class NutritionProduct {
   final double? fatG;
   final double? sugarsG;
   final double? sodiumG;
+  final String source;
+  final double? servingQuantityG;
 
   bool get hasNutrition =>
       energyKcal != null ||
@@ -51,6 +55,32 @@ class NutritionProduct {
       fatG: value('fat_100g'),
       sugarsG: value('sugars_100g'),
       sodiumG: value('sodium_100g'),
+      source: 'Open Food Facts',
+      servingQuantityG: _number(json['serving_quantity']),
     );
+  }
+
+  factory NutritionProduct.fromLocalJson(Map<String, dynamic> json) {
+    double? number(dynamic value) =>
+        value is num ? value.toDouble() : double.tryParse('$value');
+    return NutritionProduct(
+      name: (json['name'] as String? ?? '').trim(),
+      brands: 'TKPI Indonesia',
+      imageUrl: null,
+      energyKcal: number(json['energy_kcal_100g']),
+      proteinG: number(json['protein_g_100g']),
+      carbohydratesG: number(json['carbohydrates_g_100g']),
+      fatG: number(json['fat_g_100g']),
+      sugarsG: null,
+      sodiumG: null,
+      source: 'TKPI Indonesia',
+    );
+  }
+
+  static double? _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    final text = '$value'.replaceAll(',', '.');
+    final match = RegExp(r'\d+(?:\.\d+)?').firstMatch(text);
+    return match == null ? null : double.tryParse(match.group(0)!);
   }
 }

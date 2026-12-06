@@ -1,0 +1,79 @@
+[
+  {
+    "name": "Nasi putih",
+    "energy_kcal_100g": 175,
+    "protein_g_100g": 3.2,
+    "carbohydrates_g_100g": 40.6,
+    "fat_g_100g": 0.3
+  },
+  {
+    "name": "Nasi merah",
+    "energy_kcal_100g": 149,
+    "protein_g_100g": 2.9,
+    "carbohydrates_g_100g": 32.5,
+    "fat_g_100g": 0.7
+  },
+  {
+    "name": "Ayam goreng",
+    "energy_kcal_100g": 260,
+    "protein_g_100g": 26.3,
+    "carbohydrates_g_100g": 8.5,
+    "fat_g_100g": 13.8
+  },
+  {
+    "name": "Telur ayam rebus",
+    "energy_kcal_100g": 154,
+    "protein_g_100g": 12.6,
+    "carbohydrates_g_100g": 1.1,
+    "fat_g_100g": 10.6
+  },
+  {
+    "name": "Tempe goreng",
+    "energy_kcal_100g": 254,
+    "protein_g_100g": 14.5,
+    "carbohydrates_g_100g": 10.0,
+    "fat_g_100g": 18.3
+  },
+  {
+    "name": "Tahu putih",
+    "energy_kcal_100g": 80,
+    "protein_g_100g": 10.9,
+    "carbohydrates_g_100g": 0.8,
+    "fat_g_100g": 4.7
+  },
+  {
+    "name": "Tahu goreng",
+    "energy_kcal_100g": 115,
+    "protein_g_100g": 9.5,
+    "carbohydrates_g_100g": 2.5,
+    "fat_g_100g": 8.0
+  },
+  {
+    "name": "Sayur bening",
+    "energy_kcal_100g": 25,
+    "protein_g_100g": 1.3,
+    "carbohydrates_g_100g": 4.2,
+    "fat_g_100g": 0.5
+  },
+  {
+    "name": "Gado-gado",
+    "energy_kcal_100g": 137,
+    "protein_g_100g": 5.2,
+    "carbohydrates_g_100g": 14.0,
+    "fat_g_100g": 6.8
+  },
+  {
+    "name": "Pisang",
+    "energy_kcal_100g": 89,
+    "protein_g_100g": 1.1,
+    "carbohydrates_g_100g": 22.8,
+    "fat_g_100g": 0.3
+  },
+  {
+    "name": "Bubur ayam",
+    "energy_kcal_100g": 75,
+    "protein_g_100g": 3.2,
+    "carbohydrates_g_100g": 10.5,
+    "fat_g_100g": 2.2
+  }
+]

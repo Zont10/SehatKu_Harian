@@ -18,6 +18,8 @@ import 'screens/halaman_olahraga.dart';
 import 'providers/habit_provider.dart';
 import 'providers/daily_progress_provider.dart';
 import 'providers/workout_provider.dart';
+import 'providers/food_log_provider.dart';
+import 'providers/nutrition_check_provider.dart';
 import 'services/auth_service.dart';
 import 'services/onboarding_service.dart';
 import 'services/profile_service.dart';
@@ -38,6 +40,8 @@ class SehatkuHarianApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => HabitProvider()),
         ChangeNotifierProvider(create: (_) => DailyProgressProvider()),
         ChangeNotifierProvider(create: (_) => WorkoutProvider()),
+        ChangeNotifierProvider(create: (_) => FoodLogProvider()),
+        ChangeNotifierProvider(create: (_) => NutritionCheckProvider()),
       ],
       child: MaterialApp(
         title: 'Sehatku Harian',

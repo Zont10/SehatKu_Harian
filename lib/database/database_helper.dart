@@ -2,7 +2,9 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/daily_progress.dart';
+import '../models/food_log.dart';
 import '../models/habit.dart';
+import '../models/nutrition_check.dart';
 import '../models/workout_session.dart';
 
 class DatabaseHelper {
@@ -13,6 +15,8 @@ class DatabaseHelper {
   static const _tableName = 'habits';
   static const _dailyProgressTable = 'daily_progress';
   static const _workoutTable = 'workout_sessions';
+  static const _foodLogTable = 'food_logs';
+  static const _nutritionCheckTable = 'nutrition_checks';
   Database? _database;
 
   Future<Database> get database async {
@@ -21,7 +25,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 3,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -35,6 +39,8 @@ class DatabaseHelper {
         ''');
         await _createDailyProgressTable(db);
         await _createWorkoutTable(db);
+        await _createFoodLogTable(db);
+        await _createNutritionCheckTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -42,6 +48,12 @@ class DatabaseHelper {
         }
         if (oldVersion < 3) {
           await _createWorkoutTable(db);
+        }
+        if (oldVersion < 4) {
+          await _createFoodLogTable(db);
+        }
+        if (oldVersion < 5) {
+          await _createNutritionCheckTable(db);
         }
       },
     );
@@ -171,6 +183,82 @@ class DatabaseHelper {
         calories_kcal INTEGER NOT NULL,
         started_at TEXT NOT NULL,
         completed_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<int> insertFoodLog(String userId, FoodLog log) async {
+    final db = await database;
+    return db.insert(_foodLogTable, {'user_id': userId, ...log.toMap()});
+  }
+
+  Future<List<FoodLog>> getFoodLogs(String userId, String date) async {
+    final db = await database;
+    final rows = await db.query(
+      _foodLogTable,
+      where: 'user_id = ? AND substr(logged_at, 1, 10) = ?',
+      whereArgs: [userId, date],
+      orderBy: 'logged_at ASC',
+    );
+    return rows.map(FoodLog.fromMap).toList();
+  }
+
+  Future<int> deleteFoodLog(int id) async {
+    final db = await database;
+    return db.delete(_foodLogTable, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> _createFoodLogTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_foodLogTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        source TEXT NOT NULL,
+        meal_type TEXT NOT NULL,
+        grams REAL NOT NULL,
+        calories_kcal REAL NOT NULL,
+        carbohydrates_g REAL NOT NULL,
+        protein_g REAL NOT NULL,
+        fat_g REAL NOT NULL,
+        logged_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<int> insertNutritionCheck(String userId, NutritionCheck check) async {
+    final db = await database;
+    return db.insert(_nutritionCheckTable, {
+      'user_id': userId,
+      ...check.toMap(),
+    });
+  }
+
+  Future<List<NutritionCheck>> getNutritionChecks(String userId) async {
+    final db = await database;
+    final rows = await db.query(
+      _nutritionCheckTable,
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'checked_at DESC',
+      limit: 30,
+    );
+    return rows.map(NutritionCheck.fromMap).toList();
+  }
+
+  Future<void> _createNutritionCheckTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_nutritionCheckTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        source TEXT NOT NULL,
+        grams REAL NOT NULL,
+        calories_kcal REAL NOT NULL,
+        carbohydrates_g REAL NOT NULL,
+        protein_g REAL NOT NULL,
+        fat_g REAL NOT NULL,
+        checked_at TEXT NOT NULL
       )
     ''');
   }

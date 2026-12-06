@@ -6,6 +6,7 @@ import '../models/daily_progress.dart';
 import '../models/habit.dart';
 import '../models/health_profile.dart';
 import '../providers/daily_progress_provider.dart';
+import '../providers/food_log_provider.dart';
 import '../providers/habit_provider.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
@@ -39,6 +40,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
       await Future.wait([
         context.read<DailyProgressProvider>().load(uid),
         context.read<HabitProvider>().loadHabits(),
+        context.read<FoodLogProvider>().load(uid),
       ]);
     } catch (_) {
       if (!mounted) return;
@@ -172,6 +174,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
         ? 'Teman Sehat'
         : profile.namaPanggilan;
     final dailyProgress = context.watch<DailyProgressProvider>();
+    final foodLogs = context.watch<FoodLogProvider>();
     final habits = context.watch<HabitProvider>().habits;
 
     return ListView(
@@ -184,7 +187,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
           subtitle: 'Mulai dari satu kebiasaan kecil hari ini.',
         ),
         const SizedBox(height: 12),
-        _buildProgressGrid(profile, dailyProgress.today),
+        _buildProgressGrid(profile, dailyProgress.today, foodLogs),
         const SizedBox(height: 24),
         _buildHabitProgress(habits),
         const SizedBox(height: 24),
@@ -264,7 +267,11 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
     );
   }
 
-  Widget _buildProgressGrid(HealthProfile profile, DailyProgress progress) {
+  Widget _buildProgressGrid(
+    HealthProfile profile,
+    DailyProgress progress,
+    FoodLogProvider foodLogs,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = (constraints.maxWidth - 12) / 2;
@@ -317,6 +324,23 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
               ),
               quickActionLabel: 'Catat tidur',
               onQuickAction: _catatTidur,
+            ),
+            _ProgressMetricCard(
+              width: width,
+              title: 'Kalori',
+              value:
+                  '${foodLogs.totalCalories.round()} / ${profile.targetKaloriKcal} kkal',
+              caption: 'catatan makan hari ini',
+              icon: Icons.local_fire_department_outlined,
+              color: AppColors.coral,
+              progress: profile.targetKaloriKcal <= 0
+                  ? 0
+                  : (foodLogs.totalCalories / profile.targetKaloriKcal).clamp(
+                      0.0,
+                      1.0,
+                    ),
+              quickActionLabel: 'Catat makan',
+              onQuickAction: () => Navigator.pushNamed(context, '/nutrition'),
             ),
           ],
         );
@@ -509,7 +533,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
 String _maskotUntukFokus(String fokus) {
   return switch (fokus) {
     'Perbanyak Minum Air' => 'assets/images/maskot_minti_haus.png',
-    'Jaga Pola Makan' => 'assets/images/maskot_minti_lapar.png',
+    'Jaga Pola Makan' => 'assets/images/minti lapar.png',
     'Rutin Olahraga' => 'assets/images/maskot_minti_semangat.png',
     'Perbaiki Jam Tidur' => 'assets/images/maskot_minti_tidur.png',
     _ => 'assets/images/maskot_minti_semangat.png',
