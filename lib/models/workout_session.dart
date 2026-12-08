@@ -82,6 +82,27 @@ class WorkoutSession {
   final DateTime startedAt;
   final DateTime completedAt;
 
+  WorkoutSession copyWith({int? id}) => WorkoutSession(
+    id: id ?? this.id,
+    activityName: activityName,
+    category: category,
+    intensity: intensity,
+    durationSeconds: durationSeconds,
+    caloriesKcal: caloriesKcal,
+    startedAt: startedAt,
+    completedAt: completedAt,
+  );
+
+  WorkoutSession withoutId() => WorkoutSession(
+    activityName: activityName,
+    category: category,
+    intensity: intensity,
+    durationSeconds: durationSeconds,
+    caloriesKcal: caloriesKcal,
+    startedAt: startedAt,
+    completedAt: completedAt,
+  );
+
   int get durationMinutes => (durationSeconds / 60).ceil();
 
   static int estimateCalories({

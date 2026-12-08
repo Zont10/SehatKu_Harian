@@ -4,6 +4,7 @@ import '../models/daily_progress.dart';
 import '../models/food_log.dart';
 import '../models/habit.dart';
 import '../models/nutrition_check.dart';
+import '../models/workout_session.dart';
 
 /// Layanan sinkronisasi data utama (`habits` dan `daily_progress`) ke Cloud Firestore.
 ///
@@ -206,6 +207,48 @@ class FirestoreSyncService {
       return [
         for (final document in snapshot.docs)
           NutritionCheck.fromMap({
+            ...document.data(),
+            'id': int.tryParse(document.id),
+          }),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncWorkout(String userId, WorkoutSession session) async {
+    final firestore = _firestore;
+    if (userId.isEmpty || firestore == null || session.id == null) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('workouts')
+          .doc(session.id.toString())
+          .set({
+            ...session.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (_) {
+      // SQLite tetap menjadi sumber data lokal saat offline/gagal sinkron.
+    }
+  }
+
+  Future<List<WorkoutSession>> fetchWorkouts(String userId) async {
+    final firestore = _firestore;
+    if (userId.isEmpty || firestore == null) return const [];
+
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('workouts')
+          .orderBy('completed_at', descending: true)
+          .get();
+      return [
+        for (final document in snapshot.docs)
+          WorkoutSession.fromMap({
             ...document.data(),
             'id': int.tryParse(document.id),
           }),
