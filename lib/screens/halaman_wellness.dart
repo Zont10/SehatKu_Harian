@@ -395,23 +395,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
-        title: Row(
-          children: [
-            const AppBrandHeader(compact: true),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                _title,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
+        title: Row(children: [const AppBrandHeader(compact: true)]),
       ),
       drawer: const SehatkuDrawer(),
       body: FutureBuilder<HealthProfile?>(
