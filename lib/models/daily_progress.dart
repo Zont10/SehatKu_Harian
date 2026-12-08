@@ -6,6 +6,8 @@ class DailyProgress {
     this.sleepMinutes = 0,
     this.sleepStart,
     this.sleepEnd,
+    this.mood,
+    this.moodNote,
   });
 
   final String date;
@@ -14,6 +16,8 @@ class DailyProgress {
   final int sleepMinutes;
   final String? sleepStart;
   final String? sleepEnd;
+  final String? mood;
+  final String? moodNote;
 
   factory DailyProgress.fromMap(Map<String, Object?> map) {
     return DailyProgress(
@@ -23,6 +27,8 @@ class DailyProgress {
       sleepMinutes: (map['sleep_minutes'] as num?)?.toInt() ?? 0,
       sleepStart: map['sleep_start'] as String?,
       sleepEnd: map['sleep_end'] as String?,
+      mood: map['mood'] as String?,
+      moodNote: map['mood_note'] as String?,
     );
   }
 
@@ -34,6 +40,8 @@ class DailyProgress {
       'sleep_minutes': sleepMinutes,
       'sleep_start': sleepStart,
       'sleep_end': sleepEnd,
+      'mood': mood,
+      'mood_note': moodNote,
     };
   }
 
@@ -43,6 +51,8 @@ class DailyProgress {
     int? sleepMinutes,
     String? sleepStart,
     String? sleepEnd,
+    String? mood,
+    String? moodNote,
   }) {
     return DailyProgress(
       date: date,
@@ -51,6 +61,8 @@ class DailyProgress {
       sleepMinutes: sleepMinutes ?? this.sleepMinutes,
       sleepStart: sleepStart ?? this.sleepStart,
       sleepEnd: sleepEnd ?? this.sleepEnd,
+      mood: mood ?? this.mood,
+      moodNote: moodNote ?? this.moodNote,
     );
   }
 

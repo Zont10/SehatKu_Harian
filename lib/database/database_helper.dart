@@ -25,7 +25,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -62,6 +62,14 @@ class DatabaseHelper {
         if (oldVersion >= 5 && oldVersion < 7) {
           await db.execute(
             'ALTER TABLE $_nutritionCheckTable ADD COLUMN remote_id TEXT',
+          );
+        }
+        if (oldVersion >= 2 && oldVersion < 8) {
+          await db.execute(
+            'ALTER TABLE $_dailyProgressTable ADD COLUMN mood TEXT',
+          );
+          await db.execute(
+            'ALTER TABLE $_dailyProgressTable ADD COLUMN mood_note TEXT',
           );
         }
       },
@@ -173,6 +181,8 @@ class DatabaseHelper {
         sleep_minutes INTEGER NOT NULL DEFAULT 0,
         sleep_start TEXT,
         sleep_end TEXT,
+        mood TEXT,
+        mood_note TEXT,
         PRIMARY KEY (user_id, date)
       )
     ''');

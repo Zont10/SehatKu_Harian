@@ -20,6 +20,68 @@ enum _EvaluationPeriod { weekly, monthly }
 
 enum _EvaluationMetric { water, exercise, sleep, calories }
 
+enum _SleepStatus { less, fresh, tooMuch }
+
+enum _MoodOption {
+  happy(
+    key: 'happy',
+    label: 'Senang',
+    emoji: '😄',
+    asset: 'assets/images/minti_mood_senang.png',
+    message: 'Wah lagi bahagia nih! Bagikan energimu yaa ✨',
+  ),
+  energetic(
+    key: 'energetic',
+    label: 'Semangat',
+    emoji: '🤩',
+    asset: 'assets/images/minti_mood_semangat.png',
+    message: 'Semangatmu kelihatan! Yuk gunakan energi positif ini 🔥',
+  ),
+  neutral(
+    key: 'neutral',
+    label: 'Biasa',
+    emoji: '😐',
+    asset: 'assets/images/minti_mood_biasa.png',
+    message: 'Hari yang tenang juga tetap berarti. Jalani perlahan ya 🌿',
+  ),
+  sad(
+    key: 'sad',
+    label: 'Sedih',
+    emoji: '😔',
+    asset: 'assets/images/minti_mood_sedih.png',
+    message: 'Tidak apa-apa merasa sedih. Kamu tidak harus menghadapi semuanya sendiri 💙',
+  ),
+  tired(
+    key: 'tired',
+    label: 'Lelah',
+    emoji: '😫',
+    asset: 'assets/images/minti_mood_lelah.png',
+    message: 'Kelihatannya kamu butuh jeda. Istirahat sebentar juga penting 😴',
+  ),
+  stressed(
+    key: 'stressed',
+    label: 'Stres',
+    emoji: '😤',
+    asset: 'assets/images/minti_mood_stres.png',
+    message:
+        'Tarik napas pelan-pelan. Yuk ambil waktu untuk menenangkan diri 🫶',
+  );
+
+  const _MoodOption({
+    required this.key,
+    required this.label,
+    required this.emoji,
+    required this.asset,
+    required this.message,
+  });
+
+  final String key;
+  final String label;
+  final String emoji;
+  final String asset;
+  final String message;
+}
+
 class HalamanWellness extends StatefulWidget {
   const HalamanWellness({required this.feature, super.key});
 
@@ -37,6 +99,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   TimeOfDay _sleepStart = const TimeOfDay(hour: 22, minute: 0);
   TimeOfDay _sleepEnd = const TimeOfDay(hour: 6, minute: 0);
   String? _mood;
+  final _moodNoteController = TextEditingController();
   _EvaluationPeriod _evaluationPeriod = _EvaluationPeriod.weekly;
   _EvaluationMetric _evaluationMetric = _EvaluationMetric.water;
   int _periodOffset = 0;
@@ -56,8 +119,9 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   void initState() {
     super.initState();
     _futureProfile = _loadProfile();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadProgress();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadProgress();
+      if (!mounted) return;
       if (widget.feature == WellnessFeature.weekly) {
         _loadEvaluationData();
       } else if (widget.feature == WellnessFeature.hydration) {
@@ -69,6 +133,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   @override
   void dispose() {
     _stopwatch?.cancel();
+    _moodNoteController.dispose();
     super.dispose();
   }
 
@@ -82,7 +147,18 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || !mounted) return;
     try {
-      await context.read<DailyProgressProvider>().load(uid);
+      final provider = context.read<DailyProgressProvider>();
+      await provider.load(uid);
+      if (!mounted) return;
+      final today = provider.today;
+      final savedStart = _parseTimeOfDay(today.sleepStart);
+      final savedEnd = _parseTimeOfDay(today.sleepEnd);
+      setState(() {
+        if (savedStart != null) _sleepStart = savedStart;
+        if (savedEnd != null) _sleepEnd = savedEnd;
+        _mood = today.mood;
+        _moodNoteController.text = today.moodNote ?? '';
+      });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -282,6 +358,31 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Catatan tidur belum tersimpan.')),
+      );
+    }
+  }
+
+  Future<void> _saveMood() async {
+    final mood = _mood;
+    if (mood == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih mood terlebih dahulu.')),
+      );
+      return;
+    }
+    try {
+      await context.read<DailyProgressProvider>().saveMood(
+        mood: mood,
+        note: _moodNoteController.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mood hari ini berhasil disimpan.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mood belum dapat disimpan.')),
       );
     }
   }
@@ -788,64 +889,131 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       startMinutes: _sleepStart.hour * 60 + _sleepStart.minute,
       endMinutes: _sleepEnd.hour * 60 + _sleepEnd.minute,
     );
+    final savedMinutes = progress.today.sleepMinutes;
+    final displayMinutes = savedMinutes > 0 ? savedMinutes : duration;
+    final targetMinutes = profile.targetTidurMenit > 0
+        ? profile.targetTidurMenit
+        : 480;
+    final sleepStatus = _sleepStatus(displayMinutes);
+    final selectedMood = _mood == null ? null : _moodFor(_mood);
+
     return Column(
       children: [
-        _ProgressCard(
-          title: 'Tidur terakhir',
-          value:
-              '${_formatMinutes(progress.today.sleepMinutes)} / ${_formatMinutes(profile.targetTidurMenit)}',
-          percentage: DailyProgress.percentage(
-            progress.today.sleepMinutes,
-            profile.targetTidurMenit,
-          ),
-          color: AppColors.indigo,
-          icon: Icons.bedtime_outlined,
+        _SleepQualityCard(
+          status: sleepStatus,
+          durationMinutes: displayMinutes,
+          targetMinutes: targetMinutes,
+          percentage: DailyProgress.percentage(displayMinutes, targetMinutes),
+          hasSavedSleep: savedMinutes > 0,
         ),
         const SizedBox(height: 16),
         Card(
           elevation: 0,
+          color: AppColors.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TimePickerRow(
-                  label: 'Mulai tidur',
-                  value: _sleepStart.format(context),
-                  onTap: () => _pickSleepTime(start: true),
-                ),
-                _TimePickerRow(
-                  label: 'Jam bangun',
-                  value: _sleepEnd.format(context),
-                  onTap: () => _pickSleepTime(start: false),
-                ),
-                Text(
-                  'Durasi: ${_formatMinutes(duration)}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                const Text(
+                  'Catatan Waktu Tidur',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _saveSleep,
-                  child: const Text('Simpan tidur'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TimePickerCard(
+                        icon: Icons.bedtime_outlined,
+                        label: 'Mulai tidur',
+                        value: _sleepStart.format(context),
+                        onTap: () => _pickSleepTime(start: true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _TimePickerCard(
+                        icon: Icons.alarm_outlined,
+                        label: 'Jam bangun',
+                        value: _sleepEnd.format(context),
+                        onTap: () => _pickSleepTime(start: false),
+                      ),
+                    ),
+                  ],
                 ),
-                const Divider(height: 28),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Mood hari ini',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(height: 12),
+                Text(
+                  'Durasi: ${_formatMinutes(duration)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: progress.isSaving ? null : _saveSleep,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Simpan Catatan Tidur'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          elevation: 0,
+          color: AppColors.surface,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Mood Hari Ini',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
+                _MoodSpeechCard(mood: selectedMood),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    for (final mood in ['😊 Senang', '😐 Biasa', '😴 Lelah'])
+                    for (final mood in _MoodOption.values)
                       ChoiceChip(
-                        label: Text(mood),
-                        selected: _mood == mood,
-                        onSelected: (_) => setState(() => _mood = mood),
+                        avatar: Text(mood.emoji),
+                        label: Text(mood.label),
+                        selected: _mood == mood.key,
+                        onSelected: (_) => setState(() => _mood = mood.key),
                       ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _moodNoteController,
+                  maxLines: 2,
+                  maxLength: 160,
+                  decoration: const InputDecoration(
+                    labelText: 'Catatan Singkat (Opsional)',
+                    hintText: 'Tulis cerita singkat hari ini...',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FilledButton.icon(
+                  onPressed: progress.isSaving ? null : _saveMood,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Simpan Mood Hari Ini'),
                 ),
               ],
             ),
@@ -997,9 +1165,58 @@ class _HalamanWellnessState extends State<HalamanWellness> {
                 color: _metricColor,
                 unit: _metricUnit,
               ),
+            const SizedBox(height: 20),
+            _buildMoodEvaluation(days),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildMoodEvaluation(List<DailyProgress> days) {
+    final recorded = days.where((day) => day.mood != null).toList();
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Mood dalam periode ini',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              recorded.isEmpty
+                  ? 'Belum ada mood yang disimpan.'
+                  : '${recorded.length} hari sudah memiliki catatan mood.',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            if (recorded.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final day in recorded)
+                    Chip(
+                      avatar: Text(_moodFor(day.mood).emoji),
+                      label: Text(
+                        '${_shortDate(day.date)}: ${_moodFor(day.mood).label}',
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1168,6 +1385,55 @@ class _EvaluationData {
 
   final List<DailyProgress> days;
   final Map<String, double> caloriesByDate;
+}
+
+_SleepStatus _sleepStatus(int minutes) {
+  if (minutes < 420) return _SleepStatus.less;
+  if (minutes <= 540) return _SleepStatus.fresh;
+  return _SleepStatus.tooMuch;
+}
+
+String _sleepAsset(_SleepStatus status) => switch (status) {
+  _SleepStatus.less => 'assets/images/minti_kurang_tidur.png',
+  _SleepStatus.fresh => 'assets/images/minti_tidur_segar.png',
+  _SleepStatus.tooMuch => 'assets/images/minti_kebanyakan_tidur.png',
+};
+
+String _sleepMessage(_SleepStatus status, int minutes) {
+  final duration = _formatMinutes(minutes);
+  return switch (status) {
+    _SleepStatus.less =>
+      'Hoaamm... Baru tidur $duration, mataku berkantung nih! '
+          'Usahakan tidur lebih awal malam ini ya 😴',
+    _SleepStatus.fresh =>
+      'Segar banget! Tidur $duration bikin tubuh dan pikiranmu siap '
+          'beraktivitas penuh energi! ☀️',
+    _SleepStatus.tooMuch =>
+      'Waduh, tidur $duration kelamaan nih! Yuk bangun, cuci muka, '
+          'dan gerak ringan biar nggak pusing ⏰',
+  };
+}
+
+_MoodOption _moodFor(String? key) => _MoodOption.values.firstWhere(
+  (mood) => mood.key == key,
+  orElse: () => _MoodOption.neutral,
+);
+
+TimeOfDay? _parseTimeOfDay(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final match = RegExp(
+    r'^(\d{1,2}):(\d{2})(?:\s*([ap]m))?$',
+    caseSensitive: false,
+  ).firstMatch(value.trim());
+  if (match == null) return null;
+
+  var hour = int.tryParse(match.group(1)!) ?? -1;
+  final minute = int.tryParse(match.group(2)!) ?? -1;
+  final period = match.group(3)?.toUpperCase();
+  if (period == 'PM' && hour < 12) hour += 12;
+  if (period == 'AM' && hour == 12) hour = 0;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return TimeOfDay(hour: hour, minute: minute);
 }
 
 enum _HydrationStatus { thirsty, normal, tooMuch }
@@ -1595,6 +1861,201 @@ class _EvaluationDetailCard extends StatelessWidget {
   }
 }
 
+class _SleepQualityCard extends StatelessWidget {
+  const _SleepQualityCard({
+    required this.status,
+    required this.durationMinutes,
+    required this.targetMinutes,
+    required this.percentage,
+    required this.hasSavedSleep,
+  });
+
+  final _SleepStatus status;
+  final int durationMinutes;
+  final int targetMinutes;
+  final double percentage;
+  final bool hasSavedSleep;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'KUALITAS TIDUR',
+              style: TextStyle(
+                color: AppColors.indigo,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Image.asset(
+                  _sleepAsset(status),
+                  width: 108,
+                  height: 118,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.bedtime_outlined,
+                    size: 72,
+                    color: AppColors.indigo,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.indigo.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      hasSavedSleep
+                          ? _sleepMessage(status, durationMinutes)
+                          : 'Atur waktu tidur dan bangun untuk melihat '
+                                'kualitas tidurmu. Pratinjau durasi saat ini '
+                                '${_formatMinutes(durationMinutes)}.',
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${hasSavedSleep ? 'Tidur terakhir' : 'Pratinjau durasi'}: '
+              '${_formatMinutes(durationMinutes)} / '
+              '${_formatMinutes(targetMinutes)} '
+              '(${(percentage * 100).round()}%)',
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: percentage,
+              minHeight: 9,
+              color: AppColors.indigo,
+              backgroundColor: AppColors.indigo.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoodSpeechCard extends StatelessWidget {
+  const _MoodSpeechCard({required this.mood});
+
+  final _MoodOption? mood;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeMood = mood ?? _MoodOption.neutral;
+    final message = mood == null
+        ? 'Bagaimana perasaanmu hari ini? Pilih mood untuk melihat ekspresi Minti.'
+        : activeMood.message;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.softMint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Image.asset(
+            activeMood.asset,
+            width: 76,
+            height: 82,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) =>
+                Text(activeMood.emoji, style: const TextStyle(fontSize: 40)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimePickerCard extends StatelessWidget {
+  const _TimePickerCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.indigo.withValues(alpha: 0.18)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppColors.indigo),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ProgressCard extends StatelessWidget {
   const _ProgressCard({
     required this.title,
@@ -1648,27 +2109,6 @@ class _ProgressCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _TimePickerRow extends StatelessWidget {
-  const _TimePickerRow({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      trailing: TextButton(onPressed: onTap, child: Text(value)),
     );
   }
 }

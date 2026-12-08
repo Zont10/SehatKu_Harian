@@ -31,12 +31,30 @@ class DailyProgressProvider extends ChangeNotifier {
     String userId, {
     required DateTime startDate,
     required DateTime endDate,
-  }) {
-    return _database.getDailyProgress(
+  }) async {
+    var rows = await _database.getDailyProgress(
       userId,
       startDate: DailyProgress.dateKey(startDate),
       endDate: DailyProgress.dateKey(endDate),
     );
+    if (rows.isNotEmpty) return rows;
+
+    final remoteRows = await _syncService.fetchDailyProgress(
+      userId,
+      startDate: DailyProgress.dateKey(startDate),
+      endDate: DailyProgress.dateKey(endDate),
+    );
+    for (final item in remoteRows) {
+      await _database.saveDailyProgress(userId, item);
+    }
+    if (remoteRows.isNotEmpty) {
+      rows = await _database.getDailyProgress(
+        userId,
+        startDate: DailyProgress.dateKey(startDate),
+        endDate: DailyProgress.dateKey(endDate),
+      );
+    }
+    return rows;
   }
 
   Future<void> load(String userId) async {
@@ -53,23 +71,6 @@ class DailyProgressProvider extends ChangeNotifier {
         startDate: startDate,
         endDate: currentDate,
       );
-      if (rows.isEmpty) {
-        final remoteRows = await _syncService.fetchDailyProgress(
-          userId,
-          startDate: DailyProgress.dateKey(startDate),
-          endDate: DailyProgress.dateKey(currentDate),
-        );
-        for (final item in remoteRows) {
-          await _database.saveDailyProgress(userId, item);
-        }
-        if (remoteRows.isNotEmpty) {
-          rows = await getRange(
-            userId,
-            startDate: startDate,
-            endDate: currentDate,
-          );
-        }
-      }
       final byDate = {for (final item in rows) item.date: item};
       _today =
           byDate[DailyProgress.dateKey()] ??
@@ -119,6 +120,13 @@ class DailyProgressProvider extends ChangeNotifier {
         sleepStart: sleepStart,
         sleepEnd: sleepEnd,
       ),
+    );
+  }
+
+  Future<void> saveMood({required String mood, String? note}) async {
+    final normalizedNote = note?.trim() ?? '';
+    await _updateToday(
+      (progress) => progress.copyWith(mood: mood, moodNote: normalizedNote),
     );
   }
 

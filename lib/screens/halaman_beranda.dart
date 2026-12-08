@@ -1013,11 +1013,42 @@ class _HistoryRow extends StatelessWidget {
               ),
             ],
           ),
+          if (progress.mood != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                avatar: Text(_moodEmoji(progress.mood)),
+                label: Text('Mood: ${_moodLabel(progress.mood)}'),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
+
+String _moodEmoji(String? mood) => switch (mood) {
+  'happy' => '😄',
+  'energetic' => '🤩',
+  'neutral' => '😐',
+  'sad' => '😔',
+  'tired' => '😫',
+  'stressed' => '😤',
+  _ => '🙂',
+};
+
+String _moodLabel(String? mood) => switch (mood) {
+  'happy' => 'Senang',
+  'energetic' => 'Semangat',
+  'neutral' => 'Biasa',
+  'sad' => 'Sedih',
+  'tired' => 'Lelah',
+  'stressed' => 'Stres',
+  _ => 'Belum diketahui',
+};
 
 class _HistoryMetric extends StatelessWidget {
   const _HistoryMetric({
