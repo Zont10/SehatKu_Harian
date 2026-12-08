@@ -174,14 +174,15 @@ class FirestoreSyncService {
 
   Future<void> syncNutritionCheck(String userId, NutritionCheck check) async {
     final firestore = _firestore;
-    if (firestore == null) return;
+    final remoteId = check.remoteId ?? check.id?.toString();
+    if (userId.isEmpty || firestore == null || remoteId == null) return;
 
     try {
       await firestore
           .collection('users')
           .doc(userId)
           .collection('nutrition_checks')
-          .doc(check.id?.toString())
+          .doc(remoteId)
           .set({
             ...check.toMap(),
             'checkedAt': Timestamp.fromDate(check.checkedAt),
@@ -202,17 +203,33 @@ class FirestoreSyncService {
           .doc(userId)
           .collection('nutrition_checks')
           .orderBy('checked_at', descending: true)
-          .limit(30)
           .get();
       return [
         for (final document in snapshot.docs)
           NutritionCheck.fromMap({
             ...document.data(),
             'id': int.tryParse(document.id),
+            'remote_id': document.id,
           }),
       ];
     } catch (_) {
       return const [];
+    }
+  }
+
+  Future<void> deleteNutritionCheck(String userId, String remoteId) async {
+    final firestore = _firestore;
+    if (userId.isEmpty || firestore == null || remoteId.isEmpty) return;
+
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('nutrition_checks')
+          .doc(remoteId)
+          .delete();
+    } catch (_) {
+      // Penghapusan lokal tetap berhasil saat offline/gagal sinkron.
     }
   }
 

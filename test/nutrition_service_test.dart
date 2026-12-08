@@ -4,9 +4,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sehatku_harian/services/local_nutrition_service.dart';
 import 'package:sehatku_harian/services/nutrition_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('search parses nutrition values per 100 g', () async {
     late Uri requestedUri;
     final client = MockClient((request) async {
@@ -93,5 +96,12 @@ void main() {
       service.search('oatmeal'),
       throwsA(isA<TimeoutException>()),
     );
+  });
+
+  test('local nutrition search supports Indonesian aliases', () async {
+    final products = await LocalNutritionService().search('mi goreng');
+
+    expect(products, isNotEmpty);
+    expect(products.first.name, 'Mie goreng');
   });
 }

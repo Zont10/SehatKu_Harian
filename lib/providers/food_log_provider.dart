@@ -59,6 +59,32 @@ class FoodLogProvider extends ChangeNotifier {
     await load(uid);
   }
 
+  Future<List<FoodLog>> getRange(
+    String uid, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final localLogs = await _database.getFoodLogsRange(
+      uid,
+      startDate: _dateKey(startDate),
+      endDate: _dateKey(endDate),
+    );
+    if (localLogs.isNotEmpty) return localLogs;
+
+    try {
+      final remoteLogs = await _syncService.fetchFoodLogs(uid);
+      return remoteLogs
+          .where(
+            (log) =>
+                _dateKey(log.loggedAt).compareTo(_dateKey(startDate)) >= 0 &&
+                _dateKey(log.loggedAt).compareTo(_dateKey(endDate)) <= 0,
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   String _dateKey([DateTime? date]) {
     final value = date ?? DateTime.now();
     return '${value.year.toString().padLeft(4, '0')}-'

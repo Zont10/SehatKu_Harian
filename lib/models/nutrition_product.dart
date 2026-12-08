@@ -11,6 +11,7 @@ class NutritionProduct {
     required this.sodiumG,
     this.source = 'Open Food Facts',
     this.servingQuantityG,
+    this.aliases = const [],
   });
 
   final String name;
@@ -24,6 +25,9 @@ class NutritionProduct {
   final double? sodiumG;
   final String source;
   final double? servingQuantityG;
+  final List<String> aliases;
+
+  String get searchableText => [name, ...aliases].join(' ').toLowerCase();
 
   bool get hasNutrition =>
       energyKcal != null ||
@@ -63,6 +67,10 @@ class NutritionProduct {
   factory NutritionProduct.fromLocalJson(Map<String, dynamic> json) {
     double? number(dynamic value) =>
         value is num ? value.toDouble() : double.tryParse('$value');
+    final rawAliases = json['aliases'];
+    final aliases = rawAliases is List
+        ? rawAliases.whereType<String>().toList()
+        : const <String>[];
     return NutritionProduct(
       name: (json['name'] as String? ?? '').trim(),
       brands: 'TKPI Indonesia',
@@ -74,6 +82,7 @@ class NutritionProduct {
       sugarsG: null,
       sodiumG: null,
       source: 'TKPI Indonesia',
+      aliases: aliases,
     );
   }
 

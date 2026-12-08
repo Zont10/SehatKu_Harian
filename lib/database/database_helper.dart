@@ -25,7 +25,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -59,6 +59,11 @@ class DatabaseHelper {
         if (oldVersion < 6) {
           await db.execute('ALTER TABLE $_tableName ADD COLUMN user_id TEXT');
         }
+        if (oldVersion >= 5 && oldVersion < 7) {
+          await db.execute(
+            'ALTER TABLE $_nutritionCheckTable ADD COLUMN remote_id TEXT',
+          );
+        }
       },
     );
     return _database!;
@@ -66,11 +71,7 @@ class DatabaseHelper {
 
   Future<void> claimLegacyHabits(String userId) async {
     final db = await database;
-    await db.update(
-      _tableName,
-      {'user_id': userId},
-      where: 'user_id IS NULL',
-    );
+    await db.update(_tableName, {'user_id': userId}, where: 'user_id IS NULL');
   }
 
   Future<List<Habit>> getHabits(String userId) async {
@@ -228,6 +229,23 @@ class DatabaseHelper {
     return rows.map(FoodLog.fromMap).toList();
   }
 
+  Future<List<FoodLog>> getFoodLogsRange(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      _foodLogTable,
+      where:
+          'user_id = ? AND substr(logged_at, 1, 10) >= ? '
+          'AND substr(logged_at, 1, 10) <= ?',
+      whereArgs: [userId, startDate, endDate],
+      orderBy: 'logged_at ASC',
+    );
+    return rows.map(FoodLog.fromMap).toList();
+  }
+
   Future<int> deleteFoodLog(int id) async {
     final db = await database;
     return db.delete(_foodLogTable, where: 'id = ?', whereArgs: [id]);
@@ -266,9 +284,17 @@ class DatabaseHelper {
       where: 'user_id = ?',
       whereArgs: [userId],
       orderBy: 'checked_at DESC',
-      limit: 30,
     );
     return rows.map(NutritionCheck.fromMap).toList();
+  }
+
+  Future<int> deleteNutritionCheck(String userId, int id) async {
+    final db = await database;
+    return db.delete(
+      _nutritionCheckTable,
+      where: 'user_id = ? AND id = ?',
+      whereArgs: [userId, id],
+    );
   }
 
   Future<void> _createNutritionCheckTable(DatabaseExecutor db) async {
@@ -283,7 +309,8 @@ class DatabaseHelper {
         carbohydrates_g REAL NOT NULL,
         protein_g REAL NOT NULL,
         fat_g REAL NOT NULL,
-        checked_at TEXT NOT NULL
+        checked_at TEXT NOT NULL,
+        remote_id TEXT
       )
     ''');
   }

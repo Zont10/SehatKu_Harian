@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/daily_progress.dart';
 import '../models/health_profile.dart';
 import '../providers/daily_progress_provider.dart';
+import '../providers/food_log_provider.dart';
 import '../services/profile_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/app_brand_header.dart';
@@ -17,7 +18,7 @@ enum WellnessFeature { hydration, exercise, sleepMood, weekly }
 
 enum _EvaluationPeriod { weekly, monthly }
 
-enum _EvaluationMetric { water, exercise, sleep }
+enum _EvaluationMetric { water, exercise, sleep, calories }
 
 class HalamanWellness extends StatefulWidget {
   const HalamanWellness({required this.feature, super.key});
@@ -39,7 +40,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   _EvaluationPeriod _evaluationPeriod = _EvaluationPeriod.weekly;
   _EvaluationMetric _evaluationMetric = _EvaluationMetric.water;
   int _periodOffset = 0;
-  Future<List<DailyProgress>>? _evaluationFuture;
+  Future<_EvaluationData>? _evaluationFuture;
   _EvaluationPeriod _hydrationPeriod = _EvaluationPeriod.weekly;
   int _hydrationPeriodOffset = 0;
   Future<List<DailyProgress>>? _hydrationFuture;
@@ -110,15 +111,17 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     return (start: end.subtract(const Duration(days: 29)), end: end);
   }
 
-  Future<List<DailyProgress>> _fetchEvaluationData(String uid) async {
+  Future<_EvaluationData> _fetchEvaluationData(String uid) async {
     final range = _selectedPeriod();
-    final rows = await context.read<DailyProgressProvider>().getRange(
+    final dailyProgress = context.read<DailyProgressProvider>();
+    final foodLogsProvider = context.read<FoodLogProvider>();
+    final rows = await dailyProgress.getRange(
       uid,
       startDate: range.start,
       endDate: range.end,
     );
     final byDate = {for (final item in rows) item.date: item};
-    return [
+    final days = [
       for (
         var date = range.start;
         !date.isAfter(range.end);
@@ -127,6 +130,17 @@ class _HalamanWellnessState extends State<HalamanWellness> {
         byDate[DailyProgress.dateKey(date)] ??
             DailyProgress(date: DailyProgress.dateKey(date)),
     ];
+    final foodLogs = await foodLogsProvider.getRange(
+      uid,
+      startDate: range.start,
+      endDate: range.end,
+    );
+    final caloriesByDate = <String, double>{};
+    for (final log in foodLogs) {
+      final date = DailyProgress.dateKey(log.loggedAt);
+      caloriesByDate[date] = (caloriesByDate[date] ?? 0) + log.caloriesKcal;
+    }
+    return _EvaluationData(days: days, caloriesByDate: caloriesByDate);
   }
 
   void _changePeriod(int amount) {
@@ -847,7 +861,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return FutureBuilder<List<DailyProgress>>(
+    return FutureBuilder<_EvaluationData>(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -862,8 +876,10 @@ class _HalamanWellnessState extends State<HalamanWellness> {
           );
         }
 
-        final days = snapshot.data ?? const <DailyProgress>[];
-        final entries = _evaluationEntries(days);
+        final data = snapshot.data;
+        final days = data?.days ?? const <DailyProgress>[];
+        final caloriesByDate = data?.caloriesByDate ?? const <String, double>{};
+        final entries = _evaluationEntries(days, caloriesByDate);
         final target = _metricTarget(profile).toDouble();
         final values = entries.map((entry) => entry.value).toList();
         final average = values.isEmpty
@@ -1043,17 +1059,29 @@ class _HalamanWellnessState extends State<HalamanWellness> {
             setState(() => _evaluationMetric = _EvaluationMetric.sleep);
           },
         ),
+        ChoiceChip(
+          avatar: const Icon(Icons.local_fire_department_outlined, size: 18),
+          label: const Text('Kalori'),
+          selected: _evaluationMetric == _EvaluationMetric.calories,
+          selectedColor: AppColors.coral.withValues(alpha: 0.16),
+          onSelected: (_) {
+            setState(() => _evaluationMetric = _EvaluationMetric.calories);
+          },
+        ),
       ],
     );
   }
 
-  List<_EvaluationEntry> _evaluationEntries(List<DailyProgress> days) {
+  List<_EvaluationEntry> _evaluationEntries(
+    List<DailyProgress> days,
+    Map<String, double> caloriesByDate,
+  ) {
     if (_evaluationPeriod == _EvaluationPeriod.weekly) {
       return [
         for (final day in days)
           _EvaluationEntry(
             label: _shortDate(day.date),
-            value: _metricValue(day),
+            value: _metricValue(day, caloriesByDate),
           ),
       ];
     }
@@ -1063,7 +1091,10 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       final group = days.skip(start).take(7).toList();
       final average = group.isEmpty
           ? 0.0
-          : group.map(_metricValue).reduce((a, b) => a + b) / group.length;
+          : group
+                    .map((day) => _metricValue(day, caloriesByDate))
+                    .reduce((a, b) => a + b) /
+                group.length;
       entries.add(
         _EvaluationEntry(
           label: 'Mgg ${entries.length + 1}',
@@ -1077,11 +1108,15 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     return entries;
   }
 
-  double _metricValue(DailyProgress progress) {
+  double _metricValue(
+    DailyProgress progress,
+    Map<String, double> caloriesByDate,
+  ) {
     return switch (_evaluationMetric) {
       _EvaluationMetric.water => progress.waterMl.toDouble(),
       _EvaluationMetric.exercise => progress.exerciseMinutes.toDouble(),
       _EvaluationMetric.sleep => progress.sleepMinutes.toDouble(),
+      _EvaluationMetric.calories => caloriesByDate[progress.date] ?? 0,
     };
   }
 
@@ -1090,6 +1125,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       _EvaluationMetric.water => profile.targetAirMl,
       _EvaluationMetric.exercise => profile.targetOlahragaMenit,
       _EvaluationMetric.sleep => profile.targetTidurMenit,
+      _EvaluationMetric.calories => profile.targetKaloriKcal,
     };
   }
 
@@ -1097,12 +1133,14 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     _EvaluationMetric.water => AppColors.aqua,
     _EvaluationMetric.exercise => AppColors.primaryMint,
     _EvaluationMetric.sleep => AppColors.indigo,
+    _EvaluationMetric.calories => AppColors.coral,
   };
 
   String get _metricUnit => switch (_evaluationMetric) {
     _EvaluationMetric.water => 'ml',
     _EvaluationMetric.exercise => 'mnt',
     _EvaluationMetric.sleep => 'jam',
+    _EvaluationMetric.calories => 'kkal',
   };
 
   String _formatMetric(double value) {
@@ -1123,6 +1161,13 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}';
   }
+}
+
+class _EvaluationData {
+  const _EvaluationData({required this.days, required this.caloriesByDate});
+
+  final List<DailyProgress> days;
+  final Map<String, double> caloriesByDate;
 }
 
 enum _HydrationStatus { thirsty, normal, tooMuch }

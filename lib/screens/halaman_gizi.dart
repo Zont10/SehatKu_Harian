@@ -165,6 +165,22 @@ class _HalamanGiziState extends State<HalamanGizi> {
     await context.read<FoodLogProvider>().remove(uid, log);
   }
 
+  Future<void> _showCheckDetail(NutritionCheck check) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _NutritionCheckResultDialog(check: check),
+    );
+  }
+
+  Future<void> _showAllChecks() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _NutritionCheckHistoryDialog(uid: uid),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -342,6 +358,11 @@ class _HalamanGiziState extends State<HalamanGizi> {
                 ),
               ),
             ),
+            if (provider.checks.length > 5)
+              TextButton(
+                onPressed: _showAllChecks,
+                child: Text('Lihat semua (${provider.checks.length})'),
+              ),
             if (provider.isLoading)
               const SizedBox(
                 height: 16,
@@ -363,7 +384,11 @@ class _HalamanGiziState extends State<HalamanGizi> {
             ),
           )
         else
-          for (final check in checks) _NutritionCheckTile(check: check),
+          for (final check in checks)
+            _NutritionCheckTile(
+              check: check,
+              onTap: () => _showCheckDetail(check),
+            ),
       ],
     );
   }
@@ -727,9 +752,10 @@ class _NutritionCard extends StatelessWidget {
 }
 
 class _NutritionCheckTile extends StatelessWidget {
-  const _NutritionCheckTile({required this.check});
+  const _NutritionCheckTile({required this.check, this.onTap});
 
   final NutritionCheck check;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -744,6 +770,7 @@ class _NutritionCheckTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
+        onTap: onTap,
         leading: const CircleAvatar(
           backgroundColor: AppColors.softMint,
           child: Icon(Icons.fact_check_outlined, color: AppColors.primaryMint),
@@ -759,7 +786,93 @@ class _NutritionCheckTile extends StatelessWidget {
           '${check.grams.round()} g • ${check.caloriesKcal.round()} kkal • $date',
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
+        trailing: onTap == null
+            ? null
+            : const Icon(Icons.chevron_right, color: AppColors.textSecondary),
       ),
+    );
+  }
+}
+
+class _NutritionCheckHistoryDialog extends StatelessWidget {
+  const _NutritionCheckHistoryDialog({required this.uid});
+
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Semua Riwayat Cek Gizi'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Consumer<NutritionCheckProvider>(
+          builder: (context, provider, _) {
+            if (provider.checks.isEmpty) {
+              return const Text('Belum ada riwayat pengecekan.');
+            }
+            return ListView.separated(
+              shrinkWrap: true,
+              itemCount: provider.checks.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final check = provider.checks[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    check.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${check.grams.round()} g • '
+                    '${check.caloriesKcal.round()} kkal',
+                  ),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _NutritionCheckResultDialog(check: check),
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Hapus riwayat',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Hapus riwayat?'),
+                          content: Text(
+                            'Riwayat pengecekan "${check.name}" akan dihapus.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: const Text('Batal'),
+                            ),
+                            FilledButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              child: const Text('Hapus'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true && context.mounted) {
+                        await provider.remove(uid, check);
+                      }
+                    },
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Selesai'),
+        ),
+      ],
     );
   }
 }
@@ -1187,6 +1300,21 @@ class _NutritionCheckResultDialog extends StatelessWidget {
             'Untuk porsi ${check.grams.round()} g',
             style: const TextStyle(color: AppColors.textSecondary),
           ),
+          const SizedBox(height: 4),
+          Text(
+            'Sumber: ${check.source}',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+          ),
+          Text(
+            'Dicek: ${_formatCheckDate(check.checkedAt)}',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 12),
           _CheckValue(
             label: 'Kalori',
@@ -1260,6 +1388,12 @@ String _mealLabel(MealType meal) => switch (meal) {
   MealType.dinner => '🌙 Makan Malam',
   MealType.snack => '🍪 Camilan',
 };
+
+String _formatCheckDate(DateTime value) =>
+    '${value.day.toString().padLeft(2, '0')}/'
+    '${value.month.toString().padLeft(2, '0')}/'
+    '${value.year} ${value.hour.toString().padLeft(2, '0')}:'
+    '${value.minute.toString().padLeft(2, '0')}';
 
 String _mealEmoji(MealType meal) => switch (meal) {
   MealType.breakfast => '🌅',

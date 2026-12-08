@@ -1,6 +1,7 @@
 [
   {
     "name": "Nasi putih",
+    "aliases": ["nasi", "beras", "white rice"],
     "energy_kcal_100g": 175,
     "protein_g_100g": 3.2,
     "carbohydrates_g_100g": 40.6,
@@ -15,6 +16,7 @@
   },
   {
     "name": "Ayam goreng",
+    "aliases": ["ayam", "fried chicken"],
     "energy_kcal_100g": 260,
     "protein_g_100g": 26.3,
     "carbohydrates_g_100g": 8.5,
@@ -43,6 +45,7 @@
   },
   {
     "name": "Tahu goreng",
+    "aliases": ["tahu", "tofu goreng"],
     "energy_kcal_100g": 115,
     "protein_g_100g": 9.5,
     "carbohydrates_g_100g": 2.5,
@@ -75,5 +78,229 @@
     "protein_g_100g": 3.2,
     "carbohydrates_g_100g": 10.5,
     "fat_g_100g": 2.2
+  },
+  {
+    "name": "Nasi uduk",
+    "aliases": ["nasi lemak", "uduk"],
+    "energy_kcal_100g": 192,
+    "protein_g_100g": 3.5,
+    "carbohydrates_g_100g": 27.5,
+    "fat_g_100g": 7.5
+  },
+  {
+    "name": "Nasi kuning",
+    "aliases": ["yellow rice", "nasi kunyit"],
+    "energy_kcal_100g": 180,
+    "protein_g_100g": 3.5,
+    "carbohydrates_g_100g": 34,
+    "fat_g_100g": 4.5
+  },
+  {
+    "name": "Lontong",
+    "aliases": ["beras lontong"],
+    "energy_kcal_100g": 130,
+    "protein_g_100g": 2.5,
+    "carbohydrates_g_100g": 28,
+    "fat_g_100g": 0.2
+  },
+  {
+    "name": "Ketupat",
+    "aliases": ["kupat"],
+    "energy_kcal_100g": 144,
+    "protein_g_100g": 3,
+    "carbohydrates_g_100g": 31,
+    "fat_g_100g": 0.2
+  },
+  {
+    "name": "Mie goreng",
+    "aliases": ["mi goreng", "mie tumis"],
+    "energy_kcal_100g": 190,
+    "protein_g_100g": 6,
+    "carbohydrates_g_100g": 25,
+    "fat_g_100g": 7
+  },
+  {
+    "name": "Mie rebus",
+    "aliases": ["mi rebus", "mie kuah"],
+    "energy_kcal_100g": 75,
+    "protein_g_100g": 2.5,
+    "carbohydrates_g_100g": 12.5,
+    "fat_g_100g": 1.8
+  },
+  {
+    "name": "Ayam bakar",
+    "aliases": ["ayam panggang", "grilled chicken"],
+    "energy_kcal_100g": 215,
+    "protein_g_100g": 27,
+    "carbohydrates_g_100g": 3,
+    "fat_g_100g": 10
+  },
+  {
+    "name": "Ayam rebus",
+    "aliases": ["ayam kukus", "boiled chicken"],
+    "energy_kcal_100g": 190,
+    "protein_g_100g": 29,
+    "carbohydrates_g_100g": 0,
+    "fat_g_100g": 8
+  },
+  {
+    "name": "Ikan kembung goreng",
+    "aliases": ["kembung", "ikan goreng"],
+    "energy_kcal_100g": 167,
+    "protein_g_100g": 22,
+    "carbohydrates_g_100g": 0,
+    "fat_g_100g": 8
+  },
+  {
+    "name": "Ikan tongkol",
+    "aliases": ["tongkol", "ikan tongkol rebus"],
+    "energy_kcal_100g": 100,
+    "protein_g_100g": 23,
+    "carbohydrates_g_100g": 0,
+    "fat_g_100g": 1
+  },
+  {
+    "name": "Daging sapi rendang",
+    "aliases": ["rendang sapi", "rendang"],
+    "energy_kcal_100g": 193,
+    "protein_g_100g": 19,
+    "carbohydrates_g_100g": 4,
+    "fat_g_100g": 11
+  },
+  {
+    "name": "Telur dadar",
+    "aliases": ["omelet", "telur goreng"],
+    "energy_kcal_100g": 197,
+    "protein_g_100g": 10.9,
+    "carbohydrates_g_100g": 1.4,
+    "fat_g_100g": 16
+  },
+  {
+    "name": "Tempe bacem",
+    "aliases": ["bacem tempe"],
+    "energy_kcal_100g": 157,
+    "protein_g_100g": 12,
+    "carbohydrates_g_100g": 15,
+    "fat_g_100g": 5
+  },
+  {
+    "name": "Tahu bacem",
+    "aliases": ["bacem tahu"],
+    "energy_kcal_100g": 120,
+    "protein_g_100g": 8,
+    "carbohydrates_g_100g": 8,
+    "fat_g_100g": 6
+  },
+  {
+    "name": "Perkedel kentang",
+    "aliases": ["perkedel", "potato cake"],
+    "energy_kcal_100g": 200,
+    "protein_g_100g": 4,
+    "carbohydrates_g_100g": 24,
+    "fat_g_100g": 10
+  },
+  {
+    "name": "Soto ayam",
+    "aliases": ["soto", "chicken soup"],
+    "energy_kcal_100g": 86,
+    "protein_g_100g": 5,
+    "carbohydrates_g_100g": 6,
+    "fat_g_100g": 4
+  },
+  {
+    "name": "Rawon",
+    "aliases": ["sup rawon"],
+    "energy_kcal_100g": 90,
+    "protein_g_100g": 6,
+    "carbohydrates_g_100g": 5,
+    "fat_g_100g": 5
+  },
+  {
+    "name": "Sayur asem",
+    "aliases": ["sayur asam"],
+    "energy_kcal_100g": 29,
+    "protein_g_100g": 1.2,
+    "carbohydrates_g_100g": 5,
+    "fat_g_100g": 0.5
+  },
+  {
+    "name": "Sayur lodeh",
+    "aliases": ["lodeh"],
+    "energy_kcal_100g": 60,
+    "protein_g_100g": 1.5,
+    "carbohydrates_g_100g": 5,
+    "fat_g_100g": 4
+  },
+  {
+    "name": "Kangkung tumis",
+    "aliases": ["tumis kangkung", "kangkung"],
+    "energy_kcal_100g": 65,
+    "protein_g_100g": 3,
+    "carbohydrates_g_100g": 6,
+    "fat_g_100g": 3
+  },
+  {
+    "name": "Capcay",
+    "aliases": ["cap cai", "tumis sayur"],
+    "energy_kcal_100g": 45,
+    "protein_g_100g": 2,
+    "carbohydrates_g_100g": 6,
+    "fat_g_100g": 1
+  },
+  {
+    "name": "Apel",
+    "aliases": ["apple"],
+    "energy_kcal_100g": 52,
+    "protein_g_100g": 0.3,
+    "carbohydrates_g_100g": 14,
+    "fat_g_100g": 0.2
+  },
+  {
+    "name": "Jeruk",
+    "aliases": ["orange", "buah jeruk"],
+    "energy_kcal_100g": 47,
+    "protein_g_100g": 0.9,
+    "carbohydrates_g_100g": 12,
+    "fat_g_100g": 0.1
+  },
+  {
+    "name": "Pepaya",
+    "aliases": ["papaya"],
+    "energy_kcal_100g": 43,
+    "protein_g_100g": 0.5,
+    "carbohydrates_g_100g": 11,
+    "fat_g_100g": 0.3
+  },
+  {
+    "name": "Mangga",
+    "aliases": ["mango"],
+    "energy_kcal_100g": 60,
+    "protein_g_100g": 0.8,
+    "carbohydrates_g_100g": 15,
+    "fat_g_100g": 0.4
+  },
+  {
+    "name": "Alpukat",
+    "aliases": ["avocado"],
+    "energy_kcal_100g": 160,
+    "protein_g_100g": 2,
+    "carbohydrates_g_100g": 8.5,
+    "fat_g_100g": 14.7
+  },
+  {
+    "name": "Susu sapi",
+    "aliases": ["susu putih", "fresh milk"],
+    "energy_kcal_100g": 61,
+    "protein_g_100g": 3.2,
+    "carbohydrates_g_100g": 4.8,
+    "fat_g_100g": 3.3
+  },
+  {
+    "name": "Kacang tanah goreng",
+    "aliases": ["kacang tanah", "peanut"],
+    "energy_kcal_100g": 567,
+    "protein_g_100g": 25.8,
+    "carbohydrates_g_100g": 16.1,
+    "fat_g_100g": 49.2
   }
 ]

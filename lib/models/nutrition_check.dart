@@ -1,6 +1,7 @@
 class NutritionCheck {
   const NutritionCheck({
     this.id,
+    this.remoteId,
     required this.name,
     required this.source,
     required this.grams,
@@ -12,6 +13,7 @@ class NutritionCheck {
   });
 
   final int? id;
+  final String? remoteId;
   final String name;
   final String source;
   final double grams;
@@ -21,8 +23,21 @@ class NutritionCheck {
   final double fatG;
   final DateTime checkedAt;
 
-  NutritionCheck copyWith({int? id}) => NutritionCheck(
+  NutritionCheck copyWith({int? id, String? remoteId}) => NutritionCheck(
     id: id ?? this.id,
+    remoteId: remoteId ?? this.remoteId,
+    name: name,
+    source: source,
+    grams: grams,
+    caloriesKcal: caloriesKcal,
+    carbohydratesG: carbohydratesG,
+    proteinG: proteinG,
+    fatG: fatG,
+    checkedAt: checkedAt,
+  );
+
+  NutritionCheck withoutId() => NutritionCheck(
+    remoteId: remoteId,
     name: name,
     source: source,
     grams: grams,
@@ -35,6 +50,7 @@ class NutritionCheck {
 
   Map<String, Object?> toMap() => {
     if (id != null) 'id': id,
+    if (remoteId != null) 'remote_id': remoteId,
     'name': name,
     'source': source,
     'grams': grams,
@@ -47,6 +63,7 @@ class NutritionCheck {
 
   factory NutritionCheck.fromMap(Map<String, Object?> map) => NutritionCheck(
     id: map['id'] as int?,
+    remoteId: map['remote_id'] as String?,
     name: map['name'] as String,
     source: map['source'] as String,
     grams: (map['grams'] as num).toDouble(),

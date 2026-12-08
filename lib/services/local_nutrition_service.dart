@@ -21,9 +21,9 @@ class LocalNutritionService {
               NutritionProduct.fromLocalJson(Map<String, dynamic>.from(item)),
         )
         .where((item) {
-          final name = item.name.toLowerCase();
-          final matchesWholeQuery = name.contains(normalized);
-          final matchesTerms = terms.every(name.contains);
+          final searchableText = item.searchableText;
+          final matchesWholeQuery = searchableText.contains(normalized);
+          final matchesTerms = terms.every(searchableText.contains);
           return (matchesWholeQuery || matchesTerms) && item.hasNutrition;
         })
         .toList();
