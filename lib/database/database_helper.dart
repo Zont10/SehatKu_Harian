@@ -27,7 +27,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -77,10 +77,12 @@ class DatabaseHelper {
           );
         }
         if (oldVersion < 9) {
+          await _createHabitProgressTable(db);
+        }
+        if (oldVersion < 10) {
           await db.execute(
             'ALTER TABLE $_tableName ADD COLUMN preset_key TEXT',
           );
-          await _createHabitProgressTable(db);
         }
       },
     );

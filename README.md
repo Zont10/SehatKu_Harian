@@ -1,79 +1,291 @@
 # SehatKu Harian
 
-Aplikasi mobile Flutter untuk melacak kebiasaan sehat harian (target minum air, olahraga, tidur, dan kebiasaan kustom), melihat evaluasi capaian mingguan (7 hari terakhir), serta mencari informasi nilai gizi makanan melalui REST API publik.
+SehatKu Harian adalah aplikasi Flutter untuk membantu pengguna memantau
+kebiasaan sehat sehari-hari. Aplikasi menyediakan target hidrasi, olahraga,
+tidur, mood, gizi makanan, evaluasi capaian, serta kebiasaan tambahan di luar
+modul utama.
 
-## Anggota Kelompok 2
+## Identitas Kelompok
 
-| No | Nama Mahasiswa | NIM |
+**Kelompok 2**
+
+| No. | Nama Mahasiswa | NIM |
 | --- | --- | --- |
-| 1 | Claresta Nila Kusuma | *(24051130083)* |
-| 2 | Pramudya Tien Meylandri | *(24051130088)* |
-| 3 | Naufal Hanif R | *(24051130106)* |
+| 1 | Claresta Nila Kusuma | 24051130083 |
+| 2 | Pramudya Tien Meylandri | 24051130088 |
+| 3 | Naufal Hanif R | 24051130106 |
 
 ## Fitur Utama
 
-- **Onboarding & Autentikasi:** Pengenalan singkat dengan maskot Minti, serta registrasi, login, dan logout menggunakan **Firebase Authentication**.
-- **Setup & Profil Kesehatan:** Penyimpanan profil pengguna dan target harian (air, kalori, olahraga, jam tidur) di **Cloud Firestore** dengan cache lokal di **SharedPreferences**.
-- **Beranda Dashboard & 4 Modul Wellness:** Pencatatan cepat hidrasi (`+250 ml` / `+500 ml`), olahraga, tidur & mood, serta **Evaluasi Mingguan (7 hari)**.
-- **Pelacak Kebiasaan (CRUD):** Tambah, lihat, ubah, hapus target kebiasaan dan catat progres harian dengan sinkronisasi **Cloud Firestore** dan cache lokal **SQLite (`sqflite`)**.
-- **Cek Nilai Gizi Makanan (REST API):** Pencarian produk makanan dan informasi nilai gizi per 100 g melalui **Open Food Facts API** (HTTPS).
+- **Onboarding dan autentikasi**
+  - Onboarding dengan maskot Minti.
+  - Registrasi, login, logout, dan reset kata sandi menggunakan Firebase
+    Authentication.
+- **Profil kesehatan**
+  - Nama panggilan, berat badan, tinggi badan, usia, jenis kelamin, fokus
+    kesehatan, serta target air, kalori, olahraga, dan tidur.
+  - Profil tersimpan di Cloud Firestore dan dicache secara lokal.
+- **Beranda**
+  - Ringkasan progres air, olahraga, tidur, makanan, dan kebiasaan tambahan.
+  - Grafik riwayat capaian.
+  - Akses cepat ke modul utama.
+- **Hidrasi dan minum air**
+  - Pencatatan air dengan tombol cepat dan jumlah kustom.
+  - Status hidrasi dan maskot Minti yang berubah sesuai progres.
+- **Pelacak olahraga**
+  - Pilihan aktivitas olahraga, stopwatch, intensitas, durasi, dan kalori.
+  - Riwayat sesi olahraga.
+- **Tidur dan mood harian**
+  - Pencatatan waktu tidur dan bangun.
+  - Status kurang tidur, tidur ideal, atau kebanyakan tidur.
+  - Enam pilihan mood: Senang, Semangat, Biasa, Sedih, Lelah, dan Stres.
+  - Catatan mood opsional.
+- **Cek gizi makanan**
+  - Pencarian nilai gizi menggunakan Open Food Facts REST API.
+  - Dataset makanan lokal sebagai fallback offline.
+  - Pencatatan makanan, kalori, protein, karbohidrat, dan lemak.
+- **Kebiasaan Tambahan**
+  - Sembilan preset rutinitas harian di luar modul utama.
+  - Form kustom menggunakan BottomSheet.
+  - Progres cepat untuk satuan menit, porsi, dan kali.
+  - Kebiasaan aktif tampil di Beranda.
+  - Capaian kebiasaan menjadi bonus pada Evaluasi.
+- **Evaluasi**
+  - Tampilan keseluruhan sebagai halaman awal.
+  - Filter Makanan, Minum, Tidur, Olahraga, dan Mood.
+  - Periode mingguan dan bulanan.
+  - Rekomendasi gaya hidup umum dari Minti.
 
-## Cara Menjalankan Aplikasi
+## Teknologi dan Paket
 
-1. Pastikan Flutter SDK (versi stabil dengan Dart null safety) dan Android Emulator / perangkat Android sudah siap.
-2. Pastikan konfigurasi klien Firebase (`lib/firebase_options.dart` dan `android/app/google-services.json`) sudah tersedia di proyek.
-3. Jalankan perintah berikut di terminal:
+- Flutter dan Dart dengan null safety.
+- Provider dan ChangeNotifier untuk state management.
+- SharedPreferences untuk status onboarding dan cache profil.
+- SQLite melalui `sqflite` untuk data utama lokal.
+- Firebase Authentication untuk autentikasi.
+- Cloud Firestore untuk profil dan sinkronisasi data per akun.
+- `http` untuk integrasi REST API.
+- Material 3 dan custom widget untuk antarmuka.
 
-```shell
-flutter pub get
-flutter run
-```
+## Cara Menjalankan
+
+Pastikan Flutter SDK, Android SDK, dan emulator atau perangkat Android sudah
+tersedia.
+
+1. Pastikan konfigurasi Firebase tersedia:
+   - `lib/firebase_options.dart`
+   - `android/app/google-services.json`
+2. Ambil dependency:
+
+   ```shell
+   flutter pub get
+   ```
+
+3. Jalankan aplikasi:
+
+   ```shell
+   flutter run
+   ```
+
+4. Untuk menjalankan pemeriksaan kode dan pengujian:
+
+   ```shell
+   flutter analyze
+   flutter test
+   flutter build apk --debug
+   ```
 
 ## Akun Uji
 
-Gunakan akun uji berikut (atau buat akun baru melalui halaman **Registrasi**):
+Sebelum pengumpulan, isi bagian ini dengan akun Firebase yang aktif dan dapat
+digunakan oleh penguji:
 
-- **Email:** `*(isi email akun uji)*`
-- **Kata Sandi:** `*(isi kata sandi akun uji)*`
+- **Email:** `<isi-email-akun-uji>`
+- **Kata sandi:** `<isi-kata-sandi-akun-uji>`
 
-## Dokumentasi REST API & Konfigurasi
+Pengguna juga dapat membuat akun baru melalui halaman **Registrasi**.
 
-- **Layanan:** Open Food Facts API (publik, tanpa kunci API / API key).
-- **Endpoint:** `https://world.openfoodfacts.org/cgi/search.pl`
-- **File Konfigurasi:** `lib/config/api_config.dart` (menyimpan host, path, timeout 15 detik, user-agent, dan field `apiKey` kosong sebagai dokumentasi).
-- **Catatan:** Pencarian gizi memerlukan koneksi internet; ketersediaan nilai gizi bergantung pada data produk di Open Food Facts.
+## Integrasi REST API
 
-## Tabel Pemetaan Modul ke File dan Layar
+Aplikasi menggunakan **Open Food Facts API** untuk mencari informasi nilai gizi
+makanan.
 
-| Modul | Implementasi di Aplikasi | File Utama | Layar Terkait |
+- **Endpoint:**
+  `https://world.openfoodfacts.org/cgi/search.pl`
+- **Protokol:** HTTPS.
+- **API key:** Tidak diperlukan karena API bersifat publik.
+- **Konfigurasi:** `lib/config/api_config.dart`.
+- **Service:** `lib/services/nutrition_service.dart`.
+- **Model:** `lib/models/nutrition_product.dart`.
+- **Penanganan jaringan:**
+  - `FutureBuilder` untuk loading, data, dan error.
+  - Timeout 15 detik.
+  - Retry untuk HTTP 429, 502, 503, dan 504.
+  - Fallback ke dataset lokal pada `assets/data/gizi_indonesia.json`.
+
+## Penyimpanan dan Sinkronisasi Data
+
+Data dipisahkan berdasarkan UID pengguna.
+
+### SharedPreferences
+
+Digunakan untuk:
+
+- Status onboarding.
+- Cache profil kesehatan.
+- Cache target kesehatan.
+
+File utama:
+
+- `lib/services/onboarding_service.dart`
+- `lib/services/profile_service.dart`
+
+### SQLite
+
+Digunakan sebagai penyimpanan lokal dan cache offline untuk:
+
+- `habits`
+- `habit_progress`
+- `daily_progress`
+- `food_logs`
+- `nutrition_checks`
+- `workout_sessions`
+
+File utama:
+
+- `lib/database/database_helper.dart`
+- `lib/models/`
+
+Database saat ini menggunakan versi **10**.
+
+### Cloud Firestore
+
+Struktur data utama:
+
+```text
+users/{uid}
+users/{uid}/habits
+users/{uid}/habit_progress
+users/{uid}/daily_progress
+users/{uid}/food_logs
+users/{uid}/nutrition_checks
+users/{uid}/workouts
+```
+
+File utama:
+
+- `lib/services/firestore_sync_service.dart`
+- `firestore.rules`
+
+Saat offline, aplikasi tetap membaca dan menyimpan data lokal. Sinkronisasi
+dilakukan ketika layanan Firestore tersedia.
+
+## Pemetaan Modul Proyek
+
+| Modul | Bukti Implementasi | File Utama | Layar |
 | --- | --- | --- | --- |
-| **Job 1: Pengenalan Flutter** | Struktur folder `lib/` terpisah rapi (`config`, `database`, `models`, `providers`, `screens`, `services`, `utils`, `widgets`) dan panduan `README.md` | `pubspec.yaml`, `lib/main.dart`, `README.md` | Seluruh aplikasi |
-| **Job 2: Dasar Dart** | Null safety, struktur data `List` & `Map`, serta fungsi bantu terpisah | `lib/utils/format_helper.dart`, `lib/utils/app_colors.dart` | Beranda, Kebiasaan, Form Kebiasaan, Cek Gizi |
-| **Job 3: OOP & Asynchronous Dart** | Model `class` dengan `fromMap`, `toMap`, `fromJson`; operasi `Future` dengan `async/await` & `try-catch` | `lib/models/habit.dart`, `lib/models/daily_progress.dart`, `lib/models/health_profile.dart`, `lib/models/nutrition_product.dart` | Seluruh layar dengan data |
-| **Job 4: Widget Flutter** | `MaterialApp`, `Scaffold`, `AppBar`, `StatelessWidget` & `StatefulWidget`, `Text`, `Image.asset`, `Image.network`, dan tombol | `lib/main.dart`, `lib/screens/halaman_onboarding.dart`, `lib/screens/halaman_gizi.dart` | Onboarding, Login, Beranda, Cek Gizi |
-| **Job 5: Layout Dasar** | Gabungan `Row`, `Column`, `Container`, `Padding`, dan `Expanded` | `lib/screens/halaman_beranda.dart`, `lib/screens/halaman_wellness.dart`, `lib/screens/halaman_form_kebiasaan.dart` | Beranda Dashboard, Modul Wellness, Form Kebiasaan |
-| **Job 6: Layout Responsif & Reusable Widget** | `ListView`, `SafeArea`, dan minimal 2 custom widget reusable | `lib/widgets/sehatku_drawer.dart`, `lib/widgets/app_brand_header.dart` | Seluruh halaman utama |
-| **Job 7 & Job 11** | Validasi form input (`Form`, `TextFormField`, `validator`), tema Material 3, pengujian unit & widget (`flutter test`) | `lib/screens/halaman_login.dart`, `lib/screens/halaman_registrasi.dart`, `lib/screens/halaman_form_kebiasaan.dart`, `test/` | Login, Registrasi, Form Kebiasaan |
-| **Job 8: Navigasi Multi-Halaman** | 13 named routes, `Drawer`, serta pengiriman (`arguments`) & pengembalian data antarhalaman (`Navigator.pop`) | `lib/main.dart`, `lib/widgets/sehatku_drawer.dart`, `lib/screens/halaman_kebiasaan.dart`, `lib/screens/halaman_form_kebiasaan.dart` | Semua halaman utama & Form Kebiasaan |
-| **Job 9: State Management** | `ChangeNotifier` dan `MultiProvider` dipakai lintas halaman | `lib/providers/habit_provider.dart`, `lib/providers/daily_progress_provider.dart` | Beranda, Kebiasaan, Modul Wellness, Evaluasi Mingguan |
-| **Job 10: Penyimpanan Data Lokal** | `SharedPreferences` untuk status onboarding & cache pengaturan target; `sqflite` (SQLite) untuk tabel `habits` & `daily_progress` | `lib/services/onboarding_service.dart`, `lib/services/profile_service.dart`, `lib/database/database_helper.dart` | Onboarding, Setup Profil, Beranda, Kebiasaan, Evaluasi Mingguan |
-| **Job 12: Autentikasi & Firebase** | Registrasi, login, logout (Firebase Auth); profil kesehatan & sinkronisasi data utama di Cloud Firestore | `lib/services/auth_service.dart`, `lib/services/profile_service.dart`, `lib/services/firestore_sync_service.dart` | Login, Registrasi, Setup Profil, Beranda, Kebiasaan |
-| **Integrasi REST API** | Request HTTPS via `http`, `fromJson`, `FutureBuilder`, loading, error, retry, `timeout`, dan file konfigurasi terpisah | `lib/config/api_config.dart`, `lib/services/nutrition_service.dart`, `lib/screens/halaman_gizi.dart` | Cek Gizi Makanan |
+| Job 1: Pengenalan Flutter | Struktur proyek Flutter, `README.md`, aplikasi berjalan di Android | `lib/main.dart`, `pubspec.yaml` | Seluruh aplikasi |
+| Job 2: Dasar Dart | Null safety, `List`, `Map`, enum, fungsi bantu terpisah | `lib/utils/format_helper.dart`, `lib/utils/app_colors.dart` | Seluruh aplikasi |
+| Job 3: OOP dan asynchronous Dart | Model class, constructor, `fromMap`, `fromJson`, `toMap`, `Future`, `async/await`, `try-catch` | `lib/models/`, `lib/services/` | Seluruh modul data |
+| Job 4: Widget Flutter | `MaterialApp`, `Scaffold`, `AppBar`, `StatelessWidget`, `StatefulWidget`, `Text`, `Image`, tombol | `lib/main.dart`, `lib/screens/` | Seluruh aplikasi |
+| Job 5: Layout dasar | `Row`, `Column`, `Container`, `Padding`, `Expanded`, `Stack` | `lib/screens/halaman_beranda.dart`, `lib/screens/halaman_wellness.dart` | Beranda dan Wellness |
+| Job 6: Layout responsif dan reusable widget | `ListView`, `GridView`, `SafeArea`, custom widget, layout responsif | `lib/screens/halaman_kebiasaan.dart`, `lib/widgets/` | Kebiasaan dan halaman utama |
+| Job 7 dan Job 11 | Validasi form, ChoiceChip, tema Material 3, unit dan widget test | `lib/screens/halaman_login.dart`, `lib/screens/halaman_kebiasaan.dart`, `test/` | Login, Registrasi, Kebiasaan |
+| Job 8: Navigasi multi-halaman | Named route, Drawer, pengiriman arguments, `Navigator.pop` | `lib/main.dart`, `lib/widgets/sehatku_drawer.dart` | Seluruh halaman |
+| Job 9: State management | `ChangeNotifier`, `MultiProvider`, provider lintas halaman | `lib/providers/` | Beranda, Kebiasaan, Wellness, Evaluasi |
+| Job 10: Penyimpanan lokal | SharedPreferences dan SQLite dengan migration database | `lib/services/`, `lib/database/database_helper.dart` | Profil, Kebiasaan, Wellness, Evaluasi |
+| Job 12: Autentikasi dan Firebase | Registrasi, login, logout, profil, sinkronisasi Firestore per UID | `lib/services/auth_service.dart`, `lib/services/profile_service.dart`, `lib/services/firestore_sync_service.dart` | Login, Profil, seluruh modul data |
+| Integrasi REST API | Endpoint HTTPS, model JSON, loading, error, timeout, retry | `lib/config/api_config.dart`, `lib/services/nutrition_service.dart` | Cek Gizi Makanan |
+
+## Struktur Folder Penting
+
+```text
+lib/
+├── config/
+├── database/
+├── models/
+├── providers/
+├── repositories/
+├── screens/
+├── services/
+├── utils/
+├── widgets/
+└── main.dart
+
+assets/
+├── data/
+└── images/
+
+test/
+```
 
 ## Pengujian
 
+Skenario yang diuji meliputi:
+
+- Durasi tidur yang melewati tengah malam.
+- Validasi progres kebiasaan.
+- Isolasi data kebiasaan antarakun.
+- Reset progres kebiasaan pada tanggal berbeda.
+- Pencarian dan parsing nilai gizi.
+- Validasi form login.
+- Serialisasi mood dan catatan mood.
+
+Perintah pengujian:
+
 ```shell
-flutter test
 flutter analyze
+flutter test
 flutter build apk --debug
 ```
 
-## Daftar Sumber Luar
+## Persiapan ZIP Pengumpulan
 
-- Dokumentasi Resmi Flutter: https://docs.flutter.dev/
-- Dokumentasi FlutterFire (Firebase untuk Flutter): https://firebase.google.com/docs/flutter/setup
-- Open Food Facts REST API: https://world.openfoodfacts.org/data
-- Paket `provider`: https://pub.dev/packages/provider
-- Paket `sqflite`: https://pub.dev/packages/sqflite
-- Paket `shared_preferences`: https://pub.dev/packages/shared_preferences
-- Paket `http`: https://pub.dev/packages/http
+Sebelum membuat ZIP:
+
+```shell
+flutter clean
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Jangan memasukkan folder berikut ke ZIP:
+
+```text
+build/
+.dart_tool/
+```
+
+Struktur pengumpulan yang disarankan:
+
+```text
+TIN6145_ProyekAkhir_Kelompok2_SehatKuHarian/
+├── android/
+├── assets/
+├── lib/
+├── screenshots/
+├── test/
+├── README.md
+├── pubspec.yaml
+├── pubspec.lock
+└── firebase_options.dart
+```
+
+Folder `screenshots/` perlu diisi dengan tangkapan layar halaman utama
+aplikasi, seperti onboarding, login, registrasi, beranda, gizi, olahraga,
+tidur dan mood, kebiasaan tambahan, evaluasi, profil, dan pengaturan.
+
+## Sumber Luar
+
+- Flutter: https://docs.flutter.dev/
+- FlutterFire: https://firebase.google.com/docs/flutter/setup
+- Firebase Authentication:
+  https://firebase.google.com/docs/auth/flutter/start
+- Cloud Firestore:
+  https://firebase.google.com/docs/firestore
+- Open Food Facts API: https://world.openfoodfacts.org/data
+- Provider: https://pub.dev/packages/provider
+- SharedPreferences: https://pub.dev/packages/shared_preferences
+- sqflite: https://pub.dev/packages/sqflite
+- http: https://pub.dev/packages/http
