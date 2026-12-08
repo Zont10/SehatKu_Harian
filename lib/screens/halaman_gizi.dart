@@ -444,13 +444,13 @@ class _NutritionSummary extends StatelessWidget {
     final message = switch (status) {
       _NutritionStatus.hungry =>
         'Asupan yang tercatat masih di bawah target referensi. '
-            'Pilih makanan yang membuatmu nyaman dan cukup energi 🍽️',
+            'Pilih makanan yang membuatmu nyaman dan cukup energi.',
       _NutritionStatus.ideal =>
         'Asupan ${total.round()} kkal berada di kisaran target referensi. '
-            'Tetap dengarkan rasa lapar dan kenyangmu ✨',
+            'Tetap dengarkan rasa lapar dan kenyangmu.',
       _NutritionStatus.full =>
         'Asupan ${total.round()} kkal berada di atas target referensi. '
-            'Tidak apa-apa—jadikan ini informasi dan dengarkan tubuhmu 🫧',
+            'Tidak apa-apa—jadikan ini informasi dan dengarkan tubuhmu.',
     };
 
     return Card(
@@ -916,10 +916,7 @@ class _MealLogCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ExpansionTile(
         initiallyExpanded: logs.isNotEmpty,
-        leading: Text(
-          _mealEmoji(mealType),
-          style: const TextStyle(fontSize: 23),
-        ),
+        leading: Icon(_mealIcon(mealType), color: AppColors.primaryMint),
         title: Text(
           _mealLabel(mealType),
           style: const TextStyle(
@@ -1383,10 +1380,10 @@ MealType _mealTypeNow() {
 }
 
 String _mealLabel(MealType meal) => switch (meal) {
-  MealType.breakfast => '🌅 Sarapan',
-  MealType.lunch => '☀️ Makan Siang',
-  MealType.dinner => '🌙 Makan Malam',
-  MealType.snack => '🍪 Camilan',
+  MealType.breakfast => 'Sarapan',
+  MealType.lunch => 'Makan Siang',
+  MealType.dinner => 'Makan Malam',
+  MealType.snack => 'Camilan',
 };
 
 String _formatCheckDate(DateTime value) =>
@@ -1395,9 +1392,9 @@ String _formatCheckDate(DateTime value) =>
     '${value.year} ${value.hour.toString().padLeft(2, '0')}:'
     '${value.minute.toString().padLeft(2, '0')}';
 
-String _mealEmoji(MealType meal) => switch (meal) {
-  MealType.breakfast => '🌅',
-  MealType.lunch => '☀️',
-  MealType.dinner => '🌙',
-  MealType.snack => '🍪',
+IconData _mealIcon(MealType meal) => switch (meal) {
+  MealType.breakfast => Icons.free_breakfast_outlined,
+  MealType.lunch => Icons.wb_sunny_outlined,
+  MealType.dinner => Icons.nightlight_outlined,
+  MealType.snack => Icons.cookie_outlined,
 };

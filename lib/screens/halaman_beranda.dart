@@ -1018,7 +1018,14 @@ class _HistoryRow extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Chip(
-                avatar: Text(_moodEmoji(progress.mood)),
+                avatar: Image.asset(
+                  _moodAsset(progress.mood),
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.mood_outlined, size: 18),
+                ),
                 label: Text('Mood: ${_moodLabel(progress.mood)}'),
                 visualDensity: VisualDensity.compact,
               ),
@@ -1030,14 +1037,14 @@ class _HistoryRow extends StatelessWidget {
   }
 }
 
-String _moodEmoji(String? mood) => switch (mood) {
-  'happy' => '😄',
-  'energetic' => '🤩',
-  'neutral' => '😐',
-  'sad' => '😔',
-  'tired' => '😫',
-  'stressed' => '😤',
-  _ => '🙂',
+String _moodAsset(String? mood) => switch (mood) {
+  'happy' => 'assets/images/minti_mood_senang.png',
+  'energetic' => 'assets/images/minti_mood_semangat.png',
+  'neutral' => 'assets/images/minti_mood_biasa.png',
+  'sad' => 'assets/images/minti_mood_sedih.png',
+  'tired' => 'assets/images/minti_mood_lelah.png',
+  'stressed' => 'assets/images/minti_mood_stres.png',
+  _ => 'assets/images/minti_mood_biasa.png',
 };
 
 String _moodLabel(String? mood) => switch (mood) {

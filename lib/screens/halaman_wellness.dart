@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/daily_progress.dart';
+import '../models/food_log.dart';
 import '../models/health_profile.dart';
 import '../providers/daily_progress_provider.dart';
 import '../providers/food_log_provider.dart';
@@ -18,7 +19,7 @@ enum WellnessFeature { hydration, exercise, sleepMood, weekly }
 
 enum _EvaluationPeriod { weekly, monthly }
 
-enum _EvaluationMetric { water, exercise, sleep, calories }
+enum _EvaluationMetric { all, calories, water, sleep, exercise, mood }
 
 enum _SleepStatus { less, fresh, tooMuch }
 
@@ -26,58 +27,49 @@ enum _MoodOption {
   happy(
     key: 'happy',
     label: 'Senang',
-    emoji: '😄',
     asset: 'assets/images/minti_mood_senang.png',
-    message: 'Wah lagi bahagia nih! Bagikan energimu yaa ✨',
+    message: 'Wah lagi bahagia nih! Bagikan energimu yaa.',
   ),
   energetic(
     key: 'energetic',
     label: 'Semangat',
-    emoji: '🤩',
     asset: 'assets/images/minti_mood_semangat.png',
-    message: 'Semangatmu kelihatan! Yuk gunakan energi positif ini 🔥',
+    message: 'Semangatmu kelihatan! Yuk gunakan energi positif ini.',
   ),
   neutral(
     key: 'neutral',
     label: 'Biasa',
-    emoji: '😐',
     asset: 'assets/images/minti_mood_biasa.png',
-    message: 'Hari yang tenang juga tetap berarti. Jalani perlahan ya 🌿',
+    message: 'Hari yang tenang juga tetap berarti. Jalani perlahan ya.',
   ),
   sad(
     key: 'sad',
     label: 'Sedih',
-    emoji: '😔',
     asset: 'assets/images/minti_mood_sedih.png',
-    message: 'Tidak apa-apa merasa sedih. Kamu tidak harus menghadapi semuanya sendiri 💙',
+    message: 'Tidak apa-apa merasa sedih. Kamu tidak harus menghadapi semuanya sendiri.',
   ),
   tired(
     key: 'tired',
     label: 'Lelah',
-    emoji: '😫',
     asset: 'assets/images/minti_mood_lelah.png',
-    message: 'Kelihatannya kamu butuh jeda. Istirahat sebentar juga penting 😴',
+    message: 'Kelihatannya kamu butuh jeda. Istirahat sebentar juga penting.',
   ),
   stressed(
     key: 'stressed',
     label: 'Stres',
-    emoji: '😤',
     asset: 'assets/images/minti_mood_stres.png',
-    message:
-        'Tarik napas pelan-pelan. Yuk ambil waktu untuk menenangkan diri 🫶',
+    message: 'Tarik napas pelan-pelan. Yuk ambil waktu untuk menenangkan diri.',
   );
 
   const _MoodOption({
     required this.key,
     required this.label,
-    required this.emoji,
     required this.asset,
     required this.message,
   });
 
   final String key;
   final String label;
-  final String emoji;
   final String asset;
   final String message;
 }
@@ -101,7 +93,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   String? _mood;
   final _moodNoteController = TextEditingController();
   _EvaluationPeriod _evaluationPeriod = _EvaluationPeriod.weekly;
-  _EvaluationMetric _evaluationMetric = _EvaluationMetric.water;
+  _EvaluationMetric _evaluationMetric = _EvaluationMetric.all;
   int _periodOffset = 0;
   Future<_EvaluationData>? _evaluationFuture;
   _EvaluationPeriod _hydrationPeriod = _EvaluationPeriod.weekly;
@@ -212,11 +204,20 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       endDate: range.end,
     );
     final caloriesByDate = <String, double>{};
+    final proteinByDate = <String, double>{};
+    final foodLogsByDate = <String, List<FoodLog>>{};
     for (final log in foodLogs) {
       final date = DailyProgress.dateKey(log.loggedAt);
       caloriesByDate[date] = (caloriesByDate[date] ?? 0) + log.caloriesKcal;
+      proteinByDate[date] = (proteinByDate[date] ?? 0) + log.proteinG;
+      (foodLogsByDate[date] ??= []).add(log);
     }
-    return _EvaluationData(days: days, caloriesByDate: caloriesByDate);
+    return _EvaluationData(
+      days: days,
+      caloriesByDate: caloriesByDate,
+      proteinByDate: proteinByDate,
+      foodLogsByDate: foodLogsByDate,
+    );
   }
 
   void _changePeriod(int amount) {
@@ -607,11 +608,11 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   String _hydrationMessage(_HydrationStatus status, int total, int target) {
     return switch (status) {
       _HydrationStatus.thirsty =>
-        'Ayo minum lagi! Kurang ${target - total} ml buat capai targetmu hari ini 💧',
+        'Ayo minum lagi! Kurang ${target - total} ml buat capai targetmu hari ini.',
       _HydrationStatus.normal =>
-        'Mantap! Target $target ml sudah tercapai, tubuhmu tetap segar! 🎉',
+        'Mantap! Target $target ml sudah tercapai, tubuhmu tetap segar.',
       _HydrationStatus.tooMuch =>
-        'Waduh, sudah $total ml (2x lipat target)! Istirahat minum dulu ya biar nggak kembung 🫧',
+        'Waduh, sudah $total ml (2x lipat target)! Istirahat minum dulu ya biar nggak kembung.',
     };
   }
 
@@ -990,7 +991,16 @@ class _HalamanWellnessState extends State<HalamanWellness> {
                   children: [
                     for (final mood in _MoodOption.values)
                       ChoiceChip(
-                        avatar: Text(mood.emoji),
+                        avatar: Image.asset(
+                          mood.asset,
+                          width: 24,
+                          height: 24,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.sentiment_satisfied_outlined,
+                            size: 18,
+                          ),
+                        ),
                         label: Text(mood.label),
                         selected: _mood == mood.key,
                         onSelected: (_) => setState(() => _mood = mood.key),
@@ -1047,6 +1057,17 @@ class _HalamanWellnessState extends State<HalamanWellness> {
         final data = snapshot.data;
         final days = data?.days ?? const <DailyProgress>[];
         final caloriesByDate = data?.caloriesByDate ?? const <String, double>{};
+        final evaluationData = data ?? const _EvaluationData.empty();
+        if (_evaluationMetric == _EvaluationMetric.all) {
+          return _buildOverallEvaluation(
+            profile,
+            evaluationData,
+            _selectedPeriod(),
+          );
+        }
+        if (_evaluationMetric == _EvaluationMetric.mood) {
+          return _buildMoodDetail(profile, evaluationData, _selectedPeriod());
+        }
         final entries = _evaluationEntries(days, caloriesByDate);
         final target = _metricTarget(profile).toDouble();
         final values = entries.map((entry) => entry.value).toList();
@@ -1062,6 +1083,12 @@ class _HalamanWellnessState extends State<HalamanWellness> {
             _buildPeriodSelector(),
             const SizedBox(height: 12),
             _buildMetricSelector(),
+            const SizedBox(height: 16),
+            _buildRecommendationCard(
+              profile,
+              evaluationData,
+              _evaluationMetric,
+            ),
             const SizedBox(height: 16),
             Card(
               elevation: 0,
@@ -1158,20 +1185,463 @@ class _HalamanWellnessState extends State<HalamanWellness> {
               ),
             ),
             const SizedBox(height: 10),
-            for (final entry in entries)
-              _EvaluationDetailCard(
-                entry: entry,
-                target: target,
-                color: _metricColor,
-                unit: _metricUnit,
-              ),
-            const SizedBox(height: 20),
-            _buildMoodEvaluation(days),
+            ..._buildMetricDetails(
+              entries: entries,
+              target: target,
+              data: evaluationData,
+              targetProtein: profile.beratBadan * 0.8,
+            ),
           ],
         );
       },
     );
   }
+
+  List<Widget> _buildMetricDetails({
+    required List<_EvaluationEntry> entries,
+    required double target,
+    required _EvaluationData data,
+    required double targetProtein,
+  }) {
+    if (_evaluationMetric != _EvaluationMetric.calories) {
+      return [
+        for (final entry in entries)
+          _EvaluationDetailCard(
+            entry: entry,
+            target: target,
+            color: _metricColor,
+            unit: _metricUnit,
+          ),
+      ];
+    }
+    return [
+      for (final day in data.days.reversed)
+        _FoodDetailCard(
+          date: _shortDate(day.date),
+          calories: data.caloriesByDate[day.date] ?? 0,
+          protein: data.proteinByDate[day.date] ?? 0,
+          targetCalories: target,
+          targetProtein: targetProtein,
+        ),
+    ];
+  }
+
+  Widget _buildRangeNavigator(({DateTime start, DateTime end}) range) {
+    return Row(
+      children: [
+        IconButton(
+          onPressed: () => _changePeriod(-1),
+          icon: const Icon(Icons.chevron_left),
+          tooltip: 'Periode sebelumnya',
+        ),
+        Expanded(
+          child: Text(
+            _periodLabel(range),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: _periodOffset < 0 ? () => _changePeriod(1) : null,
+          icon: const Icon(Icons.chevron_right),
+          tooltip: 'Periode berikutnya',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverallEvaluation(
+    HealthProfile profile,
+    _EvaluationData data,
+    ({DateTime start, DateTime end}) range,
+  ) {
+    final achieved = _overallAchievedTargets(profile, data);
+    final totalTargets = data.days.length * 4;
+    final score = totalTargets == 0 ? 0.0 : achieved / totalTargets;
+    final consistencyEntries = _consistencyEntries(profile, data);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPeriodSelector(),
+        _buildRangeNavigator(range),
+        _buildMetricSelector(),
+        const SizedBox(height: 16),
+        _OverallSummaryCard(
+          score: score,
+          status: totalTargets == 0 ? 'BELUM ADA DATA' : _overallStatus(score),
+          statusColor: totalTargets == 0
+              ? AppColors.textSecondary
+              : _overallStatusColor(score),
+          achieved: achieved,
+          totalTargets: totalTargets,
+          averageWater: _average(
+            data.days.map((day) => day.waterMl.toDouble()),
+          ),
+          averageCalories: _average(
+            data.days.map((day) => data.caloriesByDate[day.date] ?? 0),
+          ),
+          averageSleep: _average(
+            data.days.map((day) => day.sleepMinutes.toDouble()),
+          ),
+          averageExercise: _average(
+            data.days.map((day) => day.exerciseMinutes.toDouble()),
+          ),
+          moodSummary: _dominantMood(data.days),
+        ),
+        const SizedBox(height: 16),
+        _buildRecommendationCard(profile, data, _EvaluationMetric.all),
+        const SizedBox(height: 16),
+        _EvaluationSectionCard(
+          title: 'Grafik Konsistensi Harian',
+          child: _EvaluationChart(
+            entries: consistencyEntries,
+            target: 100,
+            color: AppColors.primaryMint,
+            targetLabel: '100%',
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Rincian Harian',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final day in data.days.reversed)
+          _OverallDayCard(
+            day: day,
+            calories: data.caloriesByDate[day.date] ?? 0,
+            achievedTargets: _achievedForDay(profile, data, day),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildMoodDetail(
+    HealthProfile profile,
+    _EvaluationData data,
+    ({DateTime start, DateTime end}) range,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPeriodSelector(),
+        _buildRangeNavigator(range),
+        _buildMetricSelector(),
+        const SizedBox(height: 16),
+        _buildRecommendationCard(profile, data, _EvaluationMetric.mood),
+        const SizedBox(height: 16),
+        _buildMoodEvaluation(data.days),
+        const SizedBox(height: 16),
+        _buildMoodNotes(data.days),
+      ],
+    );
+  }
+
+  Widget _buildMoodNotes(List<DailyProgress> days) {
+    final notes = days
+        .where((day) => day.moodNote?.trim().isNotEmpty == true)
+        .toList()
+        .reversed;
+    return _EvaluationSectionCard(
+      title: 'Catatan Mood',
+      child: notes.isEmpty
+          ? const Text(
+              'Belum ada catatan mood tertulis.',
+              style: TextStyle(color: AppColors.textSecondary),
+            )
+          : Column(
+              children: [
+                for (final day in notes)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Image.asset(
+                      _moodFor(day.mood).asset,
+                      width: 34,
+                      height: 34,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.mood_outlined,
+                        color: AppColors.primaryMint,
+                      ),
+                    ),
+                    title: Text(
+                      '${_shortDate(day.date)} • '
+                      '${_moodFor(day.mood).label}',
+                    ),
+                    subtitle: Text(day.moodNote!),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildRecommendationCard(
+    HealthProfile profile,
+    _EvaluationData data,
+    _EvaluationMetric metric,
+  ) {
+    final recommendations = _recommendations(profile, data, metric);
+    return _EvaluationSectionCard(
+      title: metric == _EvaluationMetric.all
+          ? 'Catatan Minti'
+          : 'Rekomendasi Minti — ${_metricLabel(metric)}',
+      icon: Icons.lightbulb_outline,
+      showMinti: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final recommendation in recommendations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('• $recommendation'),
+            ),
+          const Divider(),
+          const Text(
+            'Saran gaya hidup umum, bukan diagnosis medis.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<String> _recommendations(
+    HealthProfile profile,
+    _EvaluationData data,
+    _EvaluationMetric metric,
+  ) {
+    final days = data.days;
+    if (days.isEmpty) return ['Belum ada data untuk periode ini.'];
+
+    final sleepBelow = days
+        .where((day) => day.sleepMinutes < profile.targetTidurMenit)
+        .length;
+    final waterBelow = days
+        .where((day) => day.waterMl < profile.targetAirMl)
+        .length;
+    final exerciseBelow = days
+        .where((day) => day.exerciseMinutes < profile.targetOlahragaMenit)
+        .length;
+    final averageCalories = _average(
+      days.map((day) => data.caloriesByDate[day.date] ?? 0),
+    );
+    final averageProtein = _average(
+      days.map((day) => data.proteinByDate[day.date] ?? 0),
+    );
+    final proteinTarget = profile.beratBadan * 0.8;
+    final mood = _dominantMood(days);
+
+    switch (metric) {
+      case _EvaluationMetric.all:
+        if (sleepBelow >= 3) {
+          return [
+            'Waktu tidur masih kurang pada $sleepBelow hari terakhir. '
+                'Coba mulai tidur 30 menit lebih awal.',
+          ];
+        }
+        if (waterBelow >= 3) {
+          return [
+            'Hidrasi masih di bawah target pada $waterBelow hari. '
+                'Siapkan botol minum dan tambah satu gelas pada pagi hari.',
+          ];
+        }
+        if (exerciseBelow >= 3) {
+          return [
+            'Olahraga belum konsisten pada $exerciseBelow hari. '
+                'Coba mulai dari aktivitas ringan 10–15 menit.',
+          ];
+        }
+        return [
+          'Minggu ini hidrasi dan olahraga terlihat cukup baik. '
+              'Pertahankan kebiasaan kecil yang sudah berjalan.',
+        ];
+      case _EvaluationMetric.calories:
+        if (averageCalories == 0) {
+          return ['Belum ada catatan makanan pada periode ini.'];
+        }
+        final notes = <String>[
+          'Rata-rata asupan tercatat ${averageCalories.round()} kkal per hari.',
+        ];
+        final allFoodLogs = data.foodLogsByDate.values.expand((logs) => logs);
+        final highestCalorieFood = allFoodLogs.isEmpty
+            ? null
+            : allFoodLogs.reduce(
+                (left, right) =>
+                    left.caloriesKcal >= right.caloriesKcal ? left : right,
+              );
+        if (averageCalories > profile.targetKaloriKcal * 1.1 &&
+            highestCalorieFood != null) {
+          notes.add(
+            'Perhatikan porsi makanan dengan kalori terbesar yang tercatat, '
+            'misalnya ${highestCalorieFood.name}.',
+          );
+        }
+        if (averageProtein < proteinTarget && proteinTarget > 0) {
+          notes.add(
+            'Protein rata-rata ${averageProtein.round()} g masih di bawah '
+            'referensi ${proteinTarget.round()} g. Pertimbangkan telur, ikan, '
+            'ayam, tahu, atau tempe.',
+          );
+        } else {
+          notes.add(
+            'Pertahankan variasi sumber protein seperti ikan, telur, ayam, '
+            'tahu, dan tempe.',
+          );
+        }
+        return notes;
+      case _EvaluationMetric.water:
+        return [
+          waterBelow == 0
+              ? 'Target minum tercapai setiap hari. Pertahankan pola ini.'
+              : '$waterBelow hari belum mencapai target minum. '
+                    'Coba tambah satu gelas air di pagi dan siang hari.',
+        ];
+      case _EvaluationMetric.sleep:
+        return [
+          sleepBelow == 0
+              ? 'Durasi tidur sudah memenuhi target pada periode ini.'
+              : '$sleepBelow hari masih di bawah target tidur. '
+                    'Buat rutinitas tenang sebelum tidur dan kurangi layar.',
+        ];
+      case _EvaluationMetric.exercise:
+        return [
+          exerciseBelow == 0
+              ? 'Target olahraga tercapai setiap hari. Hebat, pertahankan!'
+              : '$exerciseBelow hari belum mencapai target olahraga. '
+                    'Tambahkan gerak ringan 10–15 menit sesuai kemampuan.',
+        ];
+      case _EvaluationMetric.mood:
+        return [
+          mood == 'Belum ada mood'
+              ? 'Belum ada mood yang tercatat.'
+              : 'Mood dominan periode ini: $mood.',
+          'Berikan waktu istirahat dan lakukan aktivitas yang membuatmu merasa aman dan nyaman.',
+        ];
+    }
+  }
+
+  int _overallAchievedTargets(HealthProfile profile, _EvaluationData data) {
+    return data.days.fold(
+      0,
+      (total, day) => total + _achievedForDay(profile, data, day),
+    );
+  }
+
+  int _achievedForDay(
+    HealthProfile profile,
+    _EvaluationData data,
+    DailyProgress day,
+  ) {
+    var achieved = 0;
+    if (day.waterMl >= profile.targetAirMl) achieved++;
+    if (day.sleepMinutes >= profile.targetTidurMenit) achieved++;
+    if (day.exerciseMinutes >= profile.targetOlahragaMenit) achieved++;
+    final calories = data.caloriesByDate[day.date] ?? 0;
+    if (calories >= profile.targetKaloriKcal * 0.8 &&
+        calories <= profile.targetKaloriKcal * 1.1) {
+      achieved++;
+    }
+    return achieved;
+  }
+
+  List<_EvaluationEntry> _consistencyEntries(
+    HealthProfile profile,
+    _EvaluationData data,
+  ) {
+    if (_evaluationPeriod == _EvaluationPeriod.monthly) {
+      final entries = <_EvaluationEntry>[];
+      for (var start = 0; start < data.days.length; start += 7) {
+        final group = data.days.skip(start).take(7).toList();
+        final values = group.map(
+          (day) => _dailyConsistency(profile, data, day),
+        );
+        entries.add(
+          _EvaluationEntry(
+            label: 'Mgg ${entries.length + 1}',
+            value: _average(values),
+            detail:
+                '${_shortDate(group.first.date)} - '
+                '${_shortDate(group.last.date)}',
+          ),
+        );
+      }
+      return entries;
+    }
+    return [
+      for (final day in data.days)
+        _EvaluationEntry(
+          label: _shortDate(day.date),
+          value: _dailyConsistency(profile, data, day),
+        ),
+    ];
+  }
+
+  double _dailyConsistency(
+    HealthProfile profile,
+    _EvaluationData data,
+    DailyProgress day,
+  ) {
+    var achieved = 0;
+    if (day.waterMl >= profile.targetAirMl) achieved++;
+    if (day.sleepMinutes >= profile.targetTidurMenit) achieved++;
+    if (day.exerciseMinutes >= profile.targetOlahragaMenit) achieved++;
+    final calories = data.caloriesByDate[day.date] ?? 0;
+    if (calories >= profile.targetKaloriKcal * 0.8 &&
+        calories <= profile.targetKaloriKcal * 1.1) {
+      achieved++;
+    }
+    return achieved / 4 * 100;
+  }
+
+  double _average(Iterable<double> values) {
+    final list = values.toList();
+    if (list.isEmpty) return 0;
+    return list.reduce((left, right) => left + right) / list.length;
+  }
+
+  String _dominantMood(List<DailyProgress> days) {
+    final counts = <String, int>{};
+    for (final day in days) {
+      final mood = day.mood;
+      if (mood != null && mood.isNotEmpty) {
+        counts[mood] = (counts[mood] ?? 0) + 1;
+      }
+    }
+    if (counts.isEmpty) return 'Belum ada mood';
+    final dominant = counts.entries.reduce(
+      (left, right) => left.value >= right.value ? left : right,
+    );
+    return '${_moodFor(dominant.key).label} (${dominant.value} hari)';
+  }
+
+  String _overallStatus(double score) {
+    if (score >= 0.8) return 'BAIK';
+    if (score >= 0.6) return 'CUKUP';
+    return 'PERLU PERHATIAN';
+  }
+
+  Color _overallStatusColor(double score) {
+    if (score >= 0.8) return AppColors.primaryMint;
+    if (score >= 0.6) return Colors.orange;
+    return AppColors.coral;
+  }
+
+  String _metricLabel(_EvaluationMetric metric) => switch (metric) {
+    _EvaluationMetric.all => 'Semua',
+    _EvaluationMetric.calories => 'Makanan',
+    _EvaluationMetric.water => 'Minum',
+    _EvaluationMetric.sleep => 'Tidur',
+    _EvaluationMetric.exercise => 'Olahraga',
+    _EvaluationMetric.mood => 'Mood',
+  };
 
   Widget _buildMoodEvaluation(List<DailyProgress> days) {
     final recorded = days.where((day) => day.mood != null).toList();
@@ -1206,7 +1676,14 @@ class _HalamanWellnessState extends State<HalamanWellness> {
                 children: [
                   for (final day in recorded)
                     Chip(
-                      avatar: Text(_moodFor(day.mood).emoji),
+                      avatar: Image.asset(
+                        _moodFor(day.mood).asset,
+                        width: 24,
+                        height: 24,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.mood_outlined, size: 18),
+                      ),
                       label: Text(
                         '${_shortDate(day.date)}: ${_moodFor(day.mood).label}',
                       ),
@@ -1248,23 +1725,33 @@ class _HalamanWellnessState extends State<HalamanWellness> {
   Widget _buildMetricSelector() {
     return Wrap(
       spacing: 8,
+      runSpacing: 8,
       children: [
         ChoiceChip(
+          avatar: const Icon(Icons.dashboard_outlined, size: 18),
+          label: const Text('Semua'),
+          selected: _evaluationMetric == _EvaluationMetric.all,
+          selectedColor: AppColors.primaryMint.withValues(alpha: 0.16),
+          onSelected: (_) {
+            setState(() => _evaluationMetric = _EvaluationMetric.all);
+          },
+        ),
+        ChoiceChip(
+          avatar: const Icon(Icons.restaurant_outlined, size: 18),
+          label: const Text('Makanan'),
+          selected: _evaluationMetric == _EvaluationMetric.calories,
+          selectedColor: AppColors.coral.withValues(alpha: 0.16),
+          onSelected: (_) {
+            setState(() => _evaluationMetric = _EvaluationMetric.calories);
+          },
+        ),
+        ChoiceChip(
           avatar: const Icon(Icons.water_drop_outlined, size: 18),
-          label: const Text('Air'),
+          label: const Text('Minum'),
           selected: _evaluationMetric == _EvaluationMetric.water,
           selectedColor: AppColors.aqua.withValues(alpha: 0.16),
           onSelected: (_) {
             setState(() => _evaluationMetric = _EvaluationMetric.water);
-          },
-        ),
-        ChoiceChip(
-          avatar: const Icon(Icons.directions_run_outlined, size: 18),
-          label: const Text('Olahraga'),
-          selected: _evaluationMetric == _EvaluationMetric.exercise,
-          selectedColor: AppColors.primaryMint.withValues(alpha: 0.16),
-          onSelected: (_) {
-            setState(() => _evaluationMetric = _EvaluationMetric.exercise);
           },
         ),
         ChoiceChip(
@@ -1277,12 +1764,21 @@ class _HalamanWellnessState extends State<HalamanWellness> {
           },
         ),
         ChoiceChip(
-          avatar: const Icon(Icons.local_fire_department_outlined, size: 18),
-          label: const Text('Kalori'),
-          selected: _evaluationMetric == _EvaluationMetric.calories,
-          selectedColor: AppColors.coral.withValues(alpha: 0.16),
+          avatar: const Icon(Icons.directions_run_outlined, size: 18),
+          label: const Text('Olahraga'),
+          selected: _evaluationMetric == _EvaluationMetric.exercise,
+          selectedColor: AppColors.primaryMint.withValues(alpha: 0.16),
           onSelected: (_) {
-            setState(() => _evaluationMetric = _EvaluationMetric.calories);
+            setState(() => _evaluationMetric = _EvaluationMetric.exercise);
+          },
+        ),
+        ChoiceChip(
+          avatar: const Icon(Icons.mood_outlined, size: 18),
+          label: const Text('Mood'),
+          selected: _evaluationMetric == _EvaluationMetric.mood,
+          selectedColor: AppColors.indigo.withValues(alpha: 0.16),
+          onSelected: (_) {
+            setState(() => _evaluationMetric = _EvaluationMetric.mood);
           },
         ),
       ],
@@ -1330,34 +1826,42 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     Map<String, double> caloriesByDate,
   ) {
     return switch (_evaluationMetric) {
+      _EvaluationMetric.all => 0,
       _EvaluationMetric.water => progress.waterMl.toDouble(),
       _EvaluationMetric.exercise => progress.exerciseMinutes.toDouble(),
       _EvaluationMetric.sleep => progress.sleepMinutes.toDouble(),
       _EvaluationMetric.calories => caloriesByDate[progress.date] ?? 0,
+      _EvaluationMetric.mood => progress.mood == null ? 0 : 1,
     };
   }
 
   int _metricTarget(HealthProfile profile) {
     return switch (_evaluationMetric) {
+      _EvaluationMetric.all => 0,
       _EvaluationMetric.water => profile.targetAirMl,
       _EvaluationMetric.exercise => profile.targetOlahragaMenit,
       _EvaluationMetric.sleep => profile.targetTidurMenit,
       _EvaluationMetric.calories => profile.targetKaloriKcal,
+      _EvaluationMetric.mood => 0,
     };
   }
 
   Color get _metricColor => switch (_evaluationMetric) {
+    _EvaluationMetric.all => AppColors.primaryMint,
     _EvaluationMetric.water => AppColors.aqua,
     _EvaluationMetric.exercise => AppColors.primaryMint,
     _EvaluationMetric.sleep => AppColors.indigo,
     _EvaluationMetric.calories => AppColors.coral,
+    _EvaluationMetric.mood => AppColors.indigo,
   };
 
   String get _metricUnit => switch (_evaluationMetric) {
+    _EvaluationMetric.all => '%',
     _EvaluationMetric.water => 'ml',
     _EvaluationMetric.exercise => 'mnt',
     _EvaluationMetric.sleep => 'jam',
     _EvaluationMetric.calories => 'kkal',
+    _EvaluationMetric.mood => '',
   };
 
   String _formatMetric(double value) {
@@ -1381,10 +1885,23 @@ class _HalamanWellnessState extends State<HalamanWellness> {
 }
 
 class _EvaluationData {
-  const _EvaluationData({required this.days, required this.caloriesByDate});
+  const _EvaluationData({
+    required this.days,
+    required this.caloriesByDate,
+    required this.proteinByDate,
+    required this.foodLogsByDate,
+  });
+
+  const _EvaluationData.empty()
+    : days = const [],
+      caloriesByDate = const {},
+      proteinByDate = const {},
+      foodLogsByDate = const {};
 
   final List<DailyProgress> days;
   final Map<String, double> caloriesByDate;
+  final Map<String, double> proteinByDate;
+  final Map<String, List<FoodLog>> foodLogsByDate;
 }
 
 _SleepStatus _sleepStatus(int minutes) {
@@ -1404,13 +1921,13 @@ String _sleepMessage(_SleepStatus status, int minutes) {
   return switch (status) {
     _SleepStatus.less =>
       'Hoaamm... Baru tidur $duration, mataku berkantung nih! '
-          'Usahakan tidur lebih awal malam ini ya 😴',
+          'Usahakan tidur lebih awal malam ini ya.',
     _SleepStatus.fresh =>
       'Segar banget! Tidur $duration bikin tubuh dan pikiranmu siap '
-          'beraktivitas penuh energi! ☀️',
+          'beraktivitas penuh energi.',
     _SleepStatus.tooMuch =>
       'Waduh, tidur $duration kelamaan nih! Yuk bangun, cuci muka, '
-          'dan gerak ringan biar nggak pusing ⏰',
+          'dan gerak ringan biar nggak pusing.',
   };
 }
 
@@ -1607,6 +2124,469 @@ class _CustomWaterDialogState extends State<_CustomWaterDialog> {
         ),
         FilledButton(onPressed: _submit, child: const Text('Tambah')),
       ],
+    );
+  }
+}
+
+class _EvaluationSectionCard extends StatelessWidget {
+  const _EvaluationSectionCard({
+    required this.title,
+    required this.child,
+    this.icon = Icons.insights_outlined,
+    this.showMinti = false,
+  });
+
+  final String title;
+  final Widget child;
+  final IconData icon;
+  final bool showMinti;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (showMinti)
+                  Image.asset(
+                    'assets/images/maskot_minti_sapa.png',
+                    width: 30,
+                    height: 30,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        Icon(icon, color: AppColors.primaryMint),
+                  )
+                else
+                  Icon(icon, color: AppColors.primaryMint),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OverallSummaryCard extends StatelessWidget {
+  const _OverallSummaryCard({
+    required this.score,
+    required this.status,
+    required this.statusColor,
+    required this.achieved,
+    required this.totalTargets,
+    required this.averageWater,
+    required this.averageCalories,
+    required this.averageSleep,
+    required this.averageExercise,
+    required this.moodSummary,
+  });
+
+  final double score;
+  final String status;
+  final Color statusColor;
+  final int achieved;
+  final int totalTargets;
+  final double averageWater;
+  final double averageCalories;
+  final double averageSleep;
+  final double averageExercise;
+  final String moodSummary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'RINGKASAN KESELURUHAN',
+              style: TextStyle(
+                color: AppColors.primaryMint,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: score,
+                        strokeWidth: 9,
+                        color: statusColor,
+                        backgroundColor: statusColor.withValues(alpha: 0.12),
+                      ),
+                      Text(
+                        '${(score * 100).round()}%',
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          status,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$achieved / $totalTargets target harian tercapai',
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Skor konsistensi harian',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 28),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 10,
+                  children: [
+                    _SummaryValue(
+                      width: width,
+                      icon: Icons.water_drop_outlined,
+                      label: 'Air',
+                      value: '${(averageWater / 1000).toStringAsFixed(1)} L/hr',
+                      color: AppColors.aqua,
+                    ),
+                    _SummaryValue(
+                      width: width,
+                      icon: Icons.restaurant_outlined,
+                      label: 'Makan',
+                      value: '${averageCalories.round()} kkal/hr',
+                      color: AppColors.coral,
+                    ),
+                    _SummaryValue(
+                      width: width,
+                      icon: Icons.bedtime_outlined,
+                      label: 'Tidur',
+                      value: _formatMinutes(averageSleep.round()),
+                      color: AppColors.indigo,
+                    ),
+                    _SummaryValue(
+                      width: width,
+                      icon: Icons.directions_run_outlined,
+                      label: 'Olahraga',
+                      value: '${averageExercise.round()} mnt/hr',
+                      color: AppColors.primaryMint,
+                    ),
+                    _SummaryValue(
+                      width: constraints.maxWidth,
+                      icon: Icons.mood_outlined,
+                      label: 'Mood dominan',
+                      value: moodSummary,
+                      color: AppColors.indigo,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryValue extends StatelessWidget {
+  const _SummaryValue({
+    required this.width,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final double width;
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverallDayCard extends StatelessWidget {
+  const _OverallDayCard({
+    required this.day,
+    required this.calories,
+    required this.achievedTargets,
+  });
+
+  final DailyProgress day;
+  final double calories;
+  final int achievedTargets;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateTime.tryParse(day.date);
+    final dateLabel = day.date == DailyProgress.dateKey()
+        ? 'Hari ini'
+        : date == null
+        ? day.date
+        : '${date.day.toString().padLeft(2, '0')}/'
+              '${date.month.toString().padLeft(2, '0')}';
+    final mood = day.mood == null ? null : _moodFor(day.mood);
+    final score = achievedTargets / 4;
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dateLabel,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$achievedTargets/4 target',
+                  style: TextStyle(
+                    color: score >= 0.75
+                        ? AppColors.primaryMint
+                        : AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (mood != null) ...[
+                  const SizedBox(width: 8),
+                  Image.asset(
+                    mood.asset,
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.mood_outlined, size: 20),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Air ${(day.waterMl / 1000).toStringAsFixed(1)} L',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    'Makan ${calories.round()} kkal',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    'Tidur ${_formatMinutes(day.sleepMinutes)}',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FoodDetailCard extends StatelessWidget {
+  const _FoodDetailCard({
+    required this.date,
+    required this.calories,
+    required this.protein,
+    required this.targetCalories,
+    required this.targetProtein,
+  });
+
+  final String date;
+  final double calories;
+  final double protein;
+  final double targetCalories;
+  final double targetProtein;
+
+  @override
+  Widget build(BuildContext context) {
+    final calorieProgress = DailyProgress.percentage(
+      calories.round(),
+      targetCalories.round(),
+    );
+    final proteinIsEnough = targetProtein <= 0 || protein >= targetProtein;
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              date,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: calorieProgress,
+              color: AppColors.coral,
+              backgroundColor: AppColors.coral.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${calories.round()} kkal',
+                    style: const TextStyle(
+                      color: AppColors.coral,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Protein ${protein.round()} g',
+                  style: TextStyle(
+                    color: proteinIsEnough
+                        ? AppColors.primaryMint
+                        : AppColors.coral,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            if (targetProtein > 0)
+              Text(
+                proteinIsEnough ? 'Protein cukup' : 'Protein masih kurang',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1984,8 +2964,11 @@ class _MoodSpeechCard extends StatelessWidget {
             width: 76,
             height: 82,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) =>
-                Text(activeMood.emoji, style: const TextStyle(fontSize: 40)),
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.mood_outlined,
+              size: 40,
+              color: AppColors.primaryMint,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

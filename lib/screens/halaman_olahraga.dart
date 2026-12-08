@@ -210,9 +210,9 @@ class _HalamanOlahragaState extends State<HalamanOlahraga> {
     final todayMinutes =
         dailyProgress.today.exerciseMinutes + (_elapsed.inSeconds / 60).ceil();
     final speech = !_hasStarted
-        ? 'Pilih olahragamu hari ini! Yuk gerak biar makin bugar 💪'
+        ? 'Pilih olahragamu hari ini! Yuk gerak biar makin bugar.'
         : _isRunning
-        ? 'Keren! Kamu sudah ${_activity.name} selama $minutes menit, lanjut terus! 🔥'
+        ? 'Keren! Kamu sudah ${_activity.name} selama $minutes menit, lanjut terus.'
         : 'Sesi dijeda. Siap lanjut lagi?';
 
     return ListView(
@@ -484,7 +484,7 @@ class _HalamanOlahragaState extends State<HalamanOlahraga> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                avatar: Text(activity.icon),
+                avatar: Icon(_workoutIconData(activity.icon), size: 18),
                 label: Text(activity.name),
                 selected: _activity.name == activity.name,
                 onSelected: (_) => _pilihAktivitas(activity),
@@ -607,9 +607,9 @@ class _WorkoutHistoryTile extends StatelessWidget {
         onTap: onTap,
         leading: CircleAvatar(
           backgroundColor: AppColors.primaryMint.withValues(alpha: 0.12),
-          child: Text(
-            _workoutIcon(session.activityName),
-            style: const TextStyle(fontSize: 20),
+          child: Icon(
+            _workoutIconData(_workoutIcon(session.activityName)),
+            size: 20,
           ),
         ),
         title: Text(
@@ -713,7 +713,7 @@ class _CustomWorkoutDialogState extends State<_CustomWorkoutDialog> {
       _CustomWorkoutSelection(
         activity: WorkoutActivity(
           name: name,
-          icon: '✨',
+          icon: 'fitness_center',
           category: WorkoutCategory.custom,
           met: met.toDouble(),
         ),
@@ -800,5 +800,16 @@ String _workoutIcon(String name) {
   for (final activity in WorkoutActivity.defaults) {
     if (activity.name == name) return activity.icon;
   }
-  return '✨';
+  return 'fitness_center';
 }
+
+IconData _workoutIconData(String icon) => switch (icon) {
+  'directions_run' => Icons.directions_run,
+  'directions_walk' => Icons.directions_walk,
+  'directions_bike' => Icons.directions_bike,
+  'fitness_center' => Icons.fitness_center,
+  'self_improvement' => Icons.self_improvement,
+  'sports_tennis' => Icons.sports_tennis,
+  'pool' => Icons.pool,
+  _ => Icons.fitness_center,
+};

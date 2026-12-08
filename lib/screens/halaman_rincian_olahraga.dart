@@ -50,7 +50,7 @@ class HalamanRincianOlahraga extends StatelessWidget {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'Mantap! Sesi olahragamu berhasil disimpan 🎉',
+                      'Mantap! Sesi olahragamu berhasil disimpan.',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 17,
