@@ -39,7 +39,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
     try {
       await Future.wait([
         context.read<DailyProgressProvider>().load(uid),
-        context.read<HabitProvider>().loadHabits(),
+        context.read<HabitProvider>().loadHabits(uid),
         context.read<FoodLogProvider>().load(uid),
       ]);
     } catch (_) {

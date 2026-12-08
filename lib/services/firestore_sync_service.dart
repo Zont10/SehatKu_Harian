@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/daily_progress.dart';
 import '../models/food_log.dart';
@@ -11,14 +10,6 @@ import '../models/nutrition_check.dart';
 /// Bekerja bersama SQLite lokal sebagai cache: setiap operasi tetap aman bila
 /// perangkat sedang offline atau pengguna belum login.
 class FirestoreSyncService {
-  String? get _currentUid {
-    try {
-      return FirebaseAuth.instance.currentUser?.uid;
-    } catch (_) {
-      return null;
-    }
-  }
-
   FirebaseFirestore? get _firestore {
     try {
       return FirebaseFirestore.instance;
@@ -27,15 +18,14 @@ class FirestoreSyncService {
     }
   }
 
-  Future<void> syncHabit(Habit habit) async {
-    final uid = _currentUid;
+  Future<void> syncHabit(String userId, Habit habit) async {
     final firestore = _firestore;
-    if (uid == null || firestore == null || habit.id == null) return;
+    if (userId.isEmpty || firestore == null || habit.id == null) return;
 
     try {
       await firestore
           .collection('users')
-          .doc(uid)
+          .doc(userId)
           .collection('habits')
           .doc(habit.id.toString())
           .set({
@@ -47,15 +37,14 @@ class FirestoreSyncService {
     }
   }
 
-  Future<void> deleteHabit(int id) async {
-    final uid = _currentUid;
+  Future<void> deleteHabit(String userId, int id) async {
     final firestore = _firestore;
-    if (uid == null || firestore == null) return;
+    if (userId.isEmpty || firestore == null) return;
 
     try {
       await firestore
           .collection('users')
-          .doc(uid)
+          .doc(userId)
           .collection('habits')
           .doc(id.toString())
           .delete();
@@ -64,15 +53,14 @@ class FirestoreSyncService {
     }
   }
 
-  Future<List<Habit>> fetchHabits() async {
-    final uid = _currentUid;
+  Future<List<Habit>> fetchHabits(String userId) async {
     final firestore = _firestore;
-    if (uid == null || firestore == null) return const [];
+    if (userId.isEmpty || firestore == null) return const [];
 
     try {
       final snapshot = await firestore
           .collection('users')
-          .doc(uid)
+          .doc(userId)
           .collection('habits')
           .get();
       return snapshot.docs.map((doc) => Habit.fromMap(doc.data())).toList();

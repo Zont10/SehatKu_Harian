@@ -25,11 +25,12 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
             name TEXT NOT NULL,
             target REAL NOT NULL,
             unit TEXT NOT NULL,
@@ -55,23 +56,43 @@ class DatabaseHelper {
         if (oldVersion < 5) {
           await _createNutritionCheckTable(db);
         }
+        if (oldVersion < 6) {
+          await db.execute('ALTER TABLE $_tableName ADD COLUMN user_id TEXT');
+        }
       },
     );
     return _database!;
   }
 
-  Future<List<Habit>> getHabits() async {
+  Future<void> claimLegacyHabits(String userId) async {
     final db = await database;
-    final rows = await db.query(_tableName, orderBy: 'id DESC');
+    await db.update(
+      _tableName,
+      {'user_id': userId},
+      where: 'user_id IS NULL',
+    );
+  }
+
+  Future<List<Habit>> getHabits(String userId) async {
+    final db = await database;
+    final rows = await db.query(
+      _tableName,
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'id DESC',
+    );
     return rows.map(Habit.fromMap).toList();
   }
 
-  Future<int> insertHabit(Habit habit) async {
+  Future<int> insertHabit(String userId, Habit habit) async {
     final db = await database;
-    return db.insert(_tableName, habit.toMap());
+    return db.insert(_tableName, {
+      'user_id': userId,
+      ...habit.toMap()..remove('user_id'),
+    });
   }
 
-  Future<int> updateHabit(Habit habit) async {
+  Future<int> updateHabit(String userId, Habit habit) async {
     final id = habit.id;
     if (id == null) throw ArgumentError('Habit harus memiliki ID.');
 
@@ -79,24 +100,28 @@ class DatabaseHelper {
     return db.update(
       _tableName,
       habit.toMap(),
-      where: 'id = ?',
-      whereArgs: [id],
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [id, userId],
     );
   }
 
-  Future<int> deleteHabit(int id) async {
+  Future<int> deleteHabit(String userId, int id) async {
     final db = await database;
-    return db.delete(_tableName, where: 'id = ?', whereArgs: [id]);
+    return db.delete(
+      _tableName,
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [id, userId],
+    );
   }
 
-  Future<void> addProgress(int id, double amount) async {
+  Future<void> addProgress(String userId, int id, double amount) async {
     final db = await database;
     await db.transaction((transaction) async {
       final rows = await transaction.query(
         _tableName,
         columns: ['progress', 'progress_date'],
-        where: 'id = ?',
-        whereArgs: [id],
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
       );
       if (rows.isEmpty) throw StateError('Target kebiasaan tidak ditemukan.');
 
@@ -108,8 +133,8 @@ class DatabaseHelper {
       await transaction.update(
         _tableName,
         {'progress': currentProgress + amount, 'progress_date': today},
-        where: 'id = ?',
-        whereArgs: [id],
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
       );
     });
   }

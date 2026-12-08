@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +25,9 @@ class _HalamanKebiasaanState extends State<HalamanKebiasaan> {
 
   Future<void> _loadHabits() async {
     try {
-      await context.read<HabitProvider>().loadHabits();
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      await context.read<HabitProvider>().loadHabits(uid);
     } catch (error) {
       if (mounted) _showError('Gagal memuat target: $error');
     }
