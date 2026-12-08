@@ -1,0 +1,29 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Profil pengguna hanya dapat dibaca dan diubah oleh pemilik akun.
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Semua subkoleksi pengguna, termasuk habits, daily_progress,
+    // food_logs, nutrition_checks, dan workouts, mengikuti UID induknya.
+    match /users/{userId}/{document=**} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Semua koleksi di luar users ditolak secara default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
