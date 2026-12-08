@@ -7,9 +7,12 @@ import 'package:provider/provider.dart';
 
 import '../models/daily_progress.dart';
 import '../models/food_log.dart';
+import '../models/habit.dart';
+import '../models/habit_progress.dart';
 import '../models/health_profile.dart';
 import '../providers/daily_progress_provider.dart';
 import '../providers/food_log_provider.dart';
+import '../providers/habit_provider.dart';
 import '../services/profile_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/app_brand_header.dart';
@@ -183,6 +186,8 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     final range = _selectedPeriod();
     final dailyProgress = context.read<DailyProgressProvider>();
     final foodLogsProvider = context.read<FoodLogProvider>();
+    final habitProvider = context.read<HabitProvider>();
+    await habitProvider.loadHabits(uid);
     final rows = await dailyProgress.getRange(
       uid,
       startDate: range.start,
@@ -203,6 +208,10 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       startDate: range.start,
       endDate: range.end,
     );
+    final habitProgress = await habitProvider.getProgressRange(
+      startDate: range.start,
+      endDate: range.end,
+    );
     final caloriesByDate = <String, double>{};
     final proteinByDate = <String, double>{};
     final foodLogsByDate = <String, List<FoodLog>>{};
@@ -217,6 +226,8 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       caloriesByDate: caloriesByDate,
       proteinByDate: proteinByDate,
       foodLogsByDate: foodLogsByDate,
+      habits: habitProvider.habits,
+      habitProgress: habitProgress,
     );
   }
 
@@ -1245,6 +1256,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
     final achieved = _overallAchievedTargets(profile, data);
     final totalTargets = data.days.length * 4;
     final score = totalTargets == 0 ? 0.0 : achieved / totalTargets;
+    final habitBonus = _habitBonus(data);
     final consistencyEntries = _consistencyEntries(profile, data);
 
     return Column(
@@ -1262,6 +1274,7 @@ class _HalamanWellnessState extends State<HalamanWellness> {
               : _overallStatusColor(score),
           achieved: achieved,
           totalTargets: totalTargets,
+          habitBonus: habitBonus,
           averageWater: _average(
             data.days.map((day) => day.waterMl.toDouble()),
           ),
@@ -1303,6 +1316,8 @@ class _HalamanWellnessState extends State<HalamanWellness> {
             day: day,
             calories: data.caloriesByDate[day.date] ?? 0,
             achievedTargets: _achievedForDay(profile, data, day),
+            habitCompleted: _habitCompletedForDay(data, day.date),
+            habitTotal: data.habits.length,
           ),
       ],
     );
@@ -1534,6 +1549,40 @@ class _HalamanWellnessState extends State<HalamanWellness> {
       achieved++;
     }
     return achieved;
+  }
+
+  double _habitBonus(_EvaluationData data) {
+    if (data.habits.isEmpty || data.days.isEmpty) return 0;
+    var completed = 0;
+    for (final day in data.days) {
+      completed += _habitCompletedForDay(data, day.date);
+    }
+    final total = data.days.length * data.habits.length;
+    return total == 0 ? 0 : completed / total * 10;
+  }
+
+  int _habitCompletedForDay(_EvaluationData data, String date) {
+    var completed = 0;
+    for (final habit in data.habits) {
+      if (_habitProgressForDate(data, habit, date) >= habit.target) {
+        completed++;
+      }
+    }
+    return completed;
+  }
+
+  double _habitProgressForDate(_EvaluationData data, Habit habit, String date) {
+    final habitId = habit.id;
+    if (habitId == null) return 0;
+    for (final item in data.habitProgress) {
+      if (item.habitId == habitId && item.date == date) {
+        return item.progress;
+      }
+    }
+    if (date == Habit.dateKey() && habit.progressDate == date) {
+      return habit.progress;
+    }
+    return 0;
   }
 
   List<_EvaluationEntry> _consistencyEntries(
@@ -1874,18 +1923,24 @@ class _EvaluationData {
     required this.caloriesByDate,
     required this.proteinByDate,
     required this.foodLogsByDate,
+    required this.habits,
+    required this.habitProgress,
   });
 
   const _EvaluationData.empty()
     : days = const [],
       caloriesByDate = const {},
       proteinByDate = const {},
-      foodLogsByDate = const {};
+      foodLogsByDate = const {},
+      habits = const [],
+      habitProgress = const [];
 
   final List<DailyProgress> days;
   final Map<String, double> caloriesByDate;
   final Map<String, double> proteinByDate;
   final Map<String, List<FoodLog>> foodLogsByDate;
+  final List<Habit> habits;
+  final List<HabitProgress> habitProgress;
 }
 
 _SleepStatus _sleepStatus(int minutes) {
@@ -2178,6 +2233,7 @@ class _OverallSummaryCard extends StatelessWidget {
     required this.statusColor,
     required this.achieved,
     required this.totalTargets,
+    required this.habitBonus,
     required this.averageWater,
     required this.averageCalories,
     required this.averageSleep,
@@ -2190,6 +2246,7 @@ class _OverallSummaryCard extends StatelessWidget {
   final Color statusColor;
   final int achieved;
   final int totalTargets;
+  final double habitBonus;
   final double averageWater;
   final double averageCalories;
   final double averageSleep;
@@ -2278,6 +2335,17 @@ class _OverallSummaryCard extends StatelessWidget {
                         'Skor konsistensi harian',
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
+                      if (habitBonus > 0) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Bonus kebiasaan tambahan +${habitBonus.toStringAsFixed(1)} poin',
+                          style: const TextStyle(
+                            color: AppColors.primaryMint,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -2395,11 +2463,15 @@ class _OverallDayCard extends StatelessWidget {
     required this.day,
     required this.calories,
     required this.achievedTargets,
+    required this.habitCompleted,
+    required this.habitTotal,
   });
 
   final DailyProgress day;
   final double calories;
   final int achievedTargets;
+  final int habitCompleted;
+  final int habitTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -2440,6 +2512,17 @@ class _OverallDayCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (habitTotal > 0) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '+$habitCompleted kebiasaan',
+                    style: const TextStyle(
+                      color: AppColors.primaryMint,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 if (mood != null) ...[
                   const SizedBox(width: 8),
                   Image.asset(

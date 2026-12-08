@@ -110,6 +110,29 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
 
   Future<void> _catatProgresKebiasaan(Habit habit) async {
     if (habit.id == null) return;
+    final remaining = habit.target - habit.progress;
+    if (remaining <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Target ${habit.name} hari ini sudah tercapai.'),
+        ),
+      );
+      return;
+    }
+
+    final quickAmount = switch (habit.unit.toLowerCase()) {
+      'kali' => remaining,
+      'porsi' => remaining < 1 ? remaining : 1.0,
+      'menit' => remaining < 5 ? remaining : 5.0,
+      _ => null,
+    };
+    if (quickAmount != null) {
+      await _jalankanAksi(
+        () => context.read<HabitProvider>().addProgress(habit.id!, quickAmount),
+      );
+      return;
+    }
+
     final amount = await showDialog<double>(
       context: context,
       builder: (_) => ProgressDialog(habit: habit),
@@ -363,7 +386,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Kebiasaan hari ini',
+              'Kebiasaan tambahan hari ini',
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 18,
@@ -378,7 +401,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
             const SizedBox(height: 12),
             if (habits.isEmpty)
               const Text(
-                'Belum ada kebiasaan. Tambahkan target dari menu Kebiasaan.',
+                'Belum ada kebiasaan tambahan. Pilih target dari menu Kebiasaan Tambahan.',
                 style: TextStyle(color: AppColors.textSecondary),
               )
             else
@@ -506,7 +529,7 @@ class _HalamanBerandaState extends State<HalamanBeranda> {
         Expanded(
           child: _QuickAction(
             icon: Icons.track_changes_outlined,
-            title: 'Kebiasaan',
+            title: 'Kebiasaan Tambahan',
             color: AppColors.primaryMint,
             onTap: () => Navigator.pushNamed(context, '/habits'),
           ),
@@ -735,9 +758,17 @@ class _HabitProgressRow extends StatelessWidget {
         const SizedBox(width: 8),
         IconButton(
           onPressed: onAdd,
-          tooltip: 'Catat progres',
-          icon: const Icon(Icons.add_circle_outline),
-          color: AppColors.primaryMint,
+          tooltip: habit.progress >= habit.target
+              ? 'Target tercapai'
+              : 'Tambah progres',
+          icon: Icon(
+            habit.progress >= habit.target
+                ? Icons.check_circle_outline
+                : Icons.add_circle_outline,
+          ),
+          color: habit.progress >= habit.target
+              ? AppColors.primaryMint
+              : AppColors.coral,
         ),
       ],
     );

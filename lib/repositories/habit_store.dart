@@ -1,5 +1,6 @@
 import '../database/database_helper.dart';
 import '../models/habit.dart';
+import '../models/habit_progress.dart';
 import '../services/firestore_sync_service.dart';
 
 abstract class HabitLocalStore {
@@ -16,7 +17,27 @@ abstract class HabitLocalStore {
   Future<void> addProgress(String userId, int id, double amount);
 }
 
-class SqliteHabitStore implements HabitLocalStore {
+abstract class HabitHistoryStore {
+  Future<List<HabitProgress>> getHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  });
+
+  Future<void> saveHabitProgress(String userId, HabitProgress progress);
+}
+
+abstract class HabitHistoryRemoteStore {
+  Future<void> syncHabitProgress(String userId, HabitProgress progress);
+
+  Future<List<HabitProgress>> fetchHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  });
+}
+
+class SqliteHabitStore implements HabitLocalStore, HabitHistoryStore {
   SqliteHabitStore(this._database);
 
   final DatabaseHelper _database;
@@ -43,6 +64,21 @@ class SqliteHabitStore implements HabitLocalStore {
   @override
   Future<void> addProgress(String userId, int id, double amount) =>
       _database.addProgress(userId, id, amount);
+
+  @override
+  Future<List<HabitProgress>> getHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) => _database.getHabitProgress(
+    userId,
+    startDate: startDate,
+    endDate: endDate,
+  );
+
+  @override
+  Future<void> saveHabitProgress(String userId, HabitProgress progress) =>
+      _database.saveHabitProgress(userId, progress);
 }
 
 abstract class HabitRemoteStore {
@@ -53,7 +89,7 @@ abstract class HabitRemoteStore {
   Future<void> deleteHabit(String userId, int id);
 }
 
-class FirestoreHabitStore implements HabitRemoteStore {
+class FirestoreHabitStore implements HabitRemoteStore, HabitHistoryRemoteStore {
   FirestoreHabitStore(this._service);
 
   final FirestoreSyncService _service;
@@ -69,4 +105,19 @@ class FirestoreHabitStore implements HabitRemoteStore {
   @override
   Future<void> deleteHabit(String userId, int id) =>
       _service.deleteHabit(userId, id);
+
+  @override
+  Future<void> syncHabitProgress(String userId, HabitProgress progress) =>
+      _service.syncHabitProgress(userId, progress);
+
+  @override
+  Future<List<HabitProgress>> fetchHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) => _service.fetchHabitProgress(
+    userId,
+    startDate: startDate,
+    endDate: endDate,
+  );
 }

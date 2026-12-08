@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../database/database_helper.dart';
 import '../models/habit.dart';
+import '../models/habit_progress.dart';
 import '../repositories/habit_store.dart';
 import '../services/firestore_sync_service.dart';
 
@@ -64,6 +65,7 @@ class HabitProvider extends ChangeNotifier {
     required String name,
     required double target,
     required String unit,
+    String? presetKey,
   }) async {
     final userId = _requireUserId();
     final newHabit = Habit(
@@ -72,6 +74,7 @@ class HabitProvider extends ChangeNotifier {
       target: target,
       unit: unit,
       progressDate: Habit.dateKey(),
+      presetKey: presetKey,
     );
     final id = await _database.insertHabit(userId, newHabit);
     await _syncService.syncHabit(
@@ -84,6 +87,7 @@ class HabitProvider extends ChangeNotifier {
         unit: newHabit.unit,
         progress: newHabit.progress,
         progressDate: newHabit.progressDate,
+        presetKey: newHabit.presetKey,
       ),
     );
     await loadHabits(userId);
@@ -107,12 +111,62 @@ class HabitProvider extends ChangeNotifier {
     final userId = _requireUserId();
     await _database.addProgress(userId, id, amount);
     await loadHabits(userId);
+    Habit? updatedHabit;
     for (final habit in _habits) {
       if (habit.id == id) {
+        updatedHabit = habit;
         await _syncService.syncHabit(userId, habit);
         break;
       }
     }
+    final remoteHistory = _syncService;
+    if (updatedHabit != null && remoteHistory is HabitHistoryRemoteStore) {
+      await (remoteHistory as HabitHistoryRemoteStore).syncHabitProgress(
+        userId,
+        HabitProgress(
+          habitId: id,
+          date: updatedHabit.progressDate,
+          progress: updatedHabit.progress,
+        ),
+      );
+    }
+  }
+
+  Future<List<HabitProgress>> getProgressRange({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final userId = _requireUserId();
+    final historyStore = _database;
+    if (historyStore is! HabitHistoryStore) return const [];
+    var rows = await (historyStore as HabitHistoryStore).getHabitProgress(
+      userId,
+      startDate: Habit.dateKey(startDate),
+      endDate: Habit.dateKey(endDate),
+    );
+    final remoteHistory = _syncService;
+    if (rows.isEmpty && remoteHistory is HabitHistoryRemoteStore) {
+      final remoteRows = await (remoteHistory as HabitHistoryRemoteStore)
+          .fetchHabitProgress(
+            userId,
+            startDate: Habit.dateKey(startDate),
+            endDate: Habit.dateKey(endDate),
+          );
+      for (final progress in remoteRows) {
+        await (historyStore as HabitHistoryStore).saveHabitProgress(
+          userId,
+          progress,
+        );
+      }
+      if (remoteRows.isNotEmpty) {
+        rows = await (historyStore as HabitHistoryStore).getHabitProgress(
+          userId,
+          startDate: Habit.dateKey(startDate),
+          endDate: Habit.dateKey(endDate),
+        );
+      }
+    }
+    return rows;
   }
 
   String _requireUserId() {

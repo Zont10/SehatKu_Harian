@@ -7,6 +7,7 @@ class Habit {
     required this.unit,
     this.progress = 0,
     required this.progressDate,
+    this.presetKey,
   });
 
   final int? id;
@@ -16,6 +17,7 @@ class Habit {
   final String unit;
   final double progress;
   final String progressDate;
+  final String? presetKey;
 
   static String dateKey([DateTime? date]) {
     final value = date ?? DateTime.now();
@@ -36,6 +38,7 @@ class Habit {
           ? (map['progress'] as num).toDouble()
           : 0,
       progressDate: progressDate,
+      presetKey: map['preset_key'] as String?,
     );
   }
 
@@ -48,6 +51,7 @@ class Habit {
       'unit': unit,
       'progress': progress,
       'progress_date': progressDate,
+      if (presetKey != null) 'preset_key': presetKey,
     };
   }
 
@@ -59,6 +63,7 @@ class Habit {
     String? unit,
     double? progress,
     String? progressDate,
+    String? presetKey,
   }) {
     return Habit(
       id: id ?? this.id,
@@ -68,6 +73,7 @@ class Habit {
       unit: unit ?? this.unit,
       progress: progress ?? this.progress,
       progressDate: progressDate ?? this.progressDate,
+      presetKey: presetKey ?? this.presetKey,
     );
   }
 }

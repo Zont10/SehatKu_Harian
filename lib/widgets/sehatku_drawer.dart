@@ -22,6 +22,7 @@ class _SehatkuDrawerState extends State<SehatkuDrawer> {
     ('/nutrition', 'Cek & Input Gizi Makanan', Icons.restaurant_outlined),
     ('/exercise', 'Pelacak Olahraga', Icons.directions_run_outlined),
     ('/sleep-mood', 'Tidur & Mood Harian', Icons.bedtime_outlined),
+    ('/habits', 'Kebiasaan Tambahan', Icons.track_changes_outlined),
   ];
 
   static const _accountDestinations = [

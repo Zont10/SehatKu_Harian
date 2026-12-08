@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/daily_progress.dart';
 import '../models/food_log.dart';
 import '../models/habit.dart';
+import '../models/habit_progress.dart';
 import '../models/nutrition_check.dart';
 import '../models/workout_session.dart';
 
@@ -65,6 +66,47 @@ class FirestoreSyncService {
           .collection('habits')
           .get();
       return snapshot.docs.map((doc) => Habit.fromMap(doc.data())).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> syncHabitProgress(String userId, HabitProgress progress) async {
+    final firestore = _firestore;
+    if (userId.isEmpty || firestore == null) return;
+    try {
+      await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('habit_progress')
+          .doc('${progress.habitId}_${progress.date}')
+          .set({
+            ...progress.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (_) {
+      // Progres lokal tetap tersedia saat offline/gagal sinkron.
+    }
+  }
+
+  Future<List<HabitProgress>> fetchHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) async {
+    final firestore = _firestore;
+    if (userId.isEmpty || firestore == null) return const [];
+    try {
+      final snapshot = await firestore
+          .collection('users')
+          .doc(userId)
+          .collection('habit_progress')
+          .where('date', isGreaterThanOrEqualTo: startDate)
+          .where('date', isLessThanOrEqualTo: endDate)
+          .get();
+      return snapshot.docs
+          .map((document) => HabitProgress.fromMap(document.data()))
+          .toList();
     } catch (_) {
       return const [];
     }

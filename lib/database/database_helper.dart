@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/daily_progress.dart';
 import '../models/food_log.dart';
 import '../models/habit.dart';
+import '../models/habit_progress.dart';
 import '../models/nutrition_check.dart';
 import '../models/workout_session.dart';
 
@@ -13,6 +14,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
   static const _databaseName = 'sehatku_harian.db';
   static const _tableName = 'habits';
+  static const _habitProgressTable = 'habit_progress';
   static const _dailyProgressTable = 'daily_progress';
   static const _workoutTable = 'workout_sessions';
   static const _foodLogTable = 'food_logs';
@@ -25,7 +27,7 @@ class DatabaseHelper {
     final databasePath = await getDatabasesPath();
     _database = await openDatabase(
       path.join(databasePath, _databaseName),
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -35,9 +37,11 @@ class DatabaseHelper {
             target REAL NOT NULL,
             unit TEXT NOT NULL,
             progress REAL NOT NULL DEFAULT 0,
-            progress_date TEXT NOT NULL
+            progress_date TEXT NOT NULL,
+            preset_key TEXT
           )
         ''');
+        await _createHabitProgressTable(db);
         await _createDailyProgressTable(db);
         await _createWorkoutTable(db);
         await _createFoodLogTable(db);
@@ -71,6 +75,12 @@ class DatabaseHelper {
           await db.execute(
             'ALTER TABLE $_dailyProgressTable ADD COLUMN mood_note TEXT',
           );
+        }
+        if (oldVersion < 9) {
+          await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN preset_key TEXT',
+          );
+          await _createHabitProgressTable(db);
         }
       },
     );
@@ -116,11 +126,18 @@ class DatabaseHelper {
 
   Future<int> deleteHabit(String userId, int id) async {
     final db = await database;
-    return db.delete(
-      _tableName,
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [id, userId],
-    );
+    return db.transaction((transaction) async {
+      await transaction.delete(
+        _habitProgressTable,
+        where: 'habit_id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
+      return transaction.delete(
+        _tableName,
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
+    });
   }
 
   Future<void> addProgress(String userId, int id, double amount) async {
@@ -145,7 +162,36 @@ class DatabaseHelper {
         where: 'id = ? AND user_id = ?',
         whereArgs: [id, userId],
       );
+      await transaction.insert(_habitProgressTable, {
+        'user_id': userId,
+        'habit_id': id,
+        'date': today,
+        'progress': currentProgress + amount,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
+  }
+
+  Future<List<HabitProgress>> getHabitProgress(
+    String userId, {
+    required String startDate,
+    required String endDate,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      _habitProgressTable,
+      where: 'user_id = ? AND date >= ? AND date <= ?',
+      whereArgs: [userId, startDate, endDate],
+      orderBy: 'date DESC',
+    );
+    return rows.map(HabitProgress.fromMap).toList();
+  }
+
+  Future<void> saveHabitProgress(String userId, HabitProgress progress) async {
+    final db = await database;
+    await db.insert(_habitProgressTable, {
+      'user_id': userId,
+      ...progress.toMap(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<DailyProgress>> getDailyProgress(
@@ -184,6 +230,18 @@ class DatabaseHelper {
         mood TEXT,
         mood_note TEXT,
         PRIMARY KEY (user_id, date)
+      )
+    ''');
+  }
+
+  Future<void> _createHabitProgressTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_habitProgressTable (
+        user_id TEXT NOT NULL,
+        habit_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        progress REAL NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, habit_id, date)
       )
     ''');
   }
